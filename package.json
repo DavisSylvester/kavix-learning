@@ -1,0 +1,23 @@
+{
+  "name": "yt-sub-digest",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/index.mts",
+    "auth": "bun src/auth/authorize.mts",
+    "run-once": "bun src/jobs/run-digest.mts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "croner": "^10.0.1",
+    "googleapis": "^146.0.0",
+    "resend": "^4.1.0",
+    "winston": "^3.17.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Daily Digest — March 31, 2026</title>
+  <style>
+    /* Reset */
+    body, h1, h2, h3, p { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f0f0f;
+      color: #e1e1e1;
+      padding: 0;
+      margin: 0;
+    }
+
+    /* Container */
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 24px 16px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 24px 0 16px;
+      border-bottom: 1px solid #2a2a2a;
+      margin-bottom: 24px;
+    }
+    .header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.3px;
+    }
+    .header .date {
+      font-size: 13px;
+      color: #717171;
+      margin-top: 6px;
+    }
+    .header .stats {
+      font-size: 12px;
+      color: #555;
+      margin-top: 4px;
+    }
+
+    /* Category Section */
+    .category {
+      margin-bottom: 28px;
+    }
+    .category-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #ff4444;
+    }
+    .category-header .emoji {
+      font-size: 20px;
+    }
+    .category-header h2 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #ffffff;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .category-header .count {
+      font-size: 11px;
+      color: #717171;
+      background: #1a1a1a;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-left: auto;
+    }
+
+    /* Video Card */
+    .video-card {
+      display: flex;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #1a1a1a;
+      text-decoration: none;
+      color: inherit;
+      transition: background 0.15s;
+    }
+    .video-card:hover {
+      background: #1a1a1a;
+      border-radius: 8px;
+      padding-left: 8px;
+      margin-left: -8px;
+    }
+    .video-card:last-child {
+      border-bottom: none;
+    }
+
+    /* Thumbnail */
+    .thumbnail {
+      position: relative;
+      flex-shrink: 0;
+      width: 168px;
+      height: 94px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1a1a1a;
+    }
+    .thumbnail img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .duration {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(0, 0, 0, 0.8);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    /* Video Info */
+    .video-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .video-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: #f1f1f1;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .channel-name {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 3px;
+    }
+    .video-meta {
+      font-size: 11px;
+      color: #717171;
+    }
+    .video-summary {
+      font-size: 12px;
+      color: #888;
+      margin-top: 4px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 20px 0 8px;
+      border-top: 1px solid #2a2a2a;
+      margin-top: 16px;
+    }
+    .footer p {
+      font-size: 11px;
+      color: #555;
+    }
+    .footer a {
+      color: #3ea6ff;
+      text-decoration: none;
+    }
+
+    /* Mobile */
+    @media (max-width: 480px) {
+      .video-card {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .thumbnail {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <div class="header">
+      <h1>Your Daily Digest</h1>
+      <div class="date">Tuesday, March 31, 2026</div>
+      <div class="stats">24 new videos from 18 channels</div>
+    </div>
+
+    <!-- ── TECH ── -->
+    <div class="category">
+      <div class="category-header">
+        <span class="emoji">💻</span>
+        <h2>Tech</h2>
+        <span class="count">8 videos</span>
+      </div>
+
+      <a href="https://youtube.com/watch?v=abc123" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">18:42</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">Claude 4.5 Sonnet: Everything You Need to Know About the New Model</div>
+          <div class="channel-name">Fireship</div>
+          <div class="video-meta">Published 14 hours ago</div>
+          <div class="video-summary">Overview of Claude 4.5 Sonnet's new capabilities including extended thinking, tool use improvements, and benchmark results.</div>
+        </div>
+      </a>
+
+      <a href="https://youtube.com/watch?v=def456" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">32:15</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">Building Production RAG Pipelines with LangGraph and Pinecone</div>
+          <div class="channel-name">AI Jason</div>
+          <div class="video-meta">Published 18 hours ago</div>
+          <div class="video-summary">Step-by-step guide to building a retrieval-augmented generation pipeline using LangGraph agents with Pinecone vector store.</div>
+        </div>
+      </a>
+
+      <a href="https://youtube.com/watch?v=ghi789" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">12:08</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">TypeScript 5.8 — The 3 Features That Actually Matter</div>
+          <div class="channel-name">Matt Pocock</div>
+          <div class="video-meta">Published 22 hours ago</div>
+          <div class="video-summary">Covers conditional return types, improved inference for generic functions, and the new NoInfer utility type.</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- ── WOODWORKING ── -->
+    <div class="category">
+      <div class="category-header">
+        <span class="emoji">🪵</span>
+        <h2>Woodworking</h2>
+        <span class="count">4 videos</span>
+      </div>
+
+      <a href="https://youtube.com/watch?v=wood001" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">24:33</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">Building a Mid-Century Modern Credenza from Walnut — Full Build</div>
+          <div class="channel-name">Jonathan Katz-Moses</div>
+          <div class="video-meta">Published 16 hours ago</div>
+          <div class="video-summary">Complete build of a walnut credenza with sliding doors, tapered legs, and hand-cut dovetail drawers.</div>
+        </div>
+      </a>
+
+      <a href="https://youtube.com/watch?v=wood002" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">15:47</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">5 Table Saw Jigs Every Beginner Needs</div>
+          <div class="channel-name">Steve Ramsey - Woodworking for Mere Mortals</div>
+          <div class="video-meta">Published 20 hours ago</div>
+          <div class="video-summary">Simple shop-made jigs: crosscut sled, taper jig, thin rip jig, box joint jig, and tenon jig with templates.</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- ── GAMING ── -->
+    <div class="category">
+      <div class="category-header">
+        <span class="emoji">🎮</span>
+        <h2>Gaming</h2>
+        <span class="count">5 videos</span>
+      </div>
+
+      <a href="https://youtube.com/watch?v=game001" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">28:11</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">GTA 6 Trailer #3 Breakdown — Every Detail You Missed</div>
+          <div class="channel-name">MrBossForTheWin</div>
+          <div class="video-meta">Published 10 hours ago</div>
+          <div class="video-summary">Frame-by-frame analysis of the new GTA 6 trailer covering map details, vehicle physics, and NPC behavior.</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- ── FITNESS ── -->
+    <div class="category">
+      <div class="category-header">
+        <span class="emoji">💪</span>
+        <h2>Fitness</h2>
+        <span class="count">3 videos</span>
+      </div>
+
+      <a href="https://youtube.com/watch?v=fit001" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">16:05</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">The Science of Progressive Overload — You're Doing It Wrong</div>
+          <div class="channel-name">Jeff Nippard</div>
+          <div class="video-meta">Published 12 hours ago</div>
+          <div class="video-summary">Research review on optimal progressive overload strategies, comparing volume vs intensity approaches for hypertrophy.</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- ── COOKING ── -->
+    <div class="category">
+      <div class="category-header">
+        <span class="emoji">🍳</span>
+        <h2>Cooking</h2>
+        <span class="count">4 videos</span>
+      </div>
+
+      <a href="https://youtube.com/watch?v=cook001" class="video-card" target="_blank">
+        <div class="thumbnail">
+          <img src="https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg" alt="" />
+          <span class="duration">11:23</span>
+        </div>
+        <div class="video-info">
+          <div class="video-title">Restaurant-Quality Pasta in 15 Minutes — No Skill Required</div>
+          <div class="channel-name">Joshua Weissman</div>
+          <div class="video-meta">Published 19 hours ago</div>
+          <div class="video-summary">Quick cacio e pepe technique using pasta water starch method with pecorino romano and fresh cracked pepper.</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <p>Delivered at 5:00 AM CST &bull; Powered by YouTube API + Claude Sonnet</p>
+      <p style="margin-top: 4px;">
+        <a href="#">Manage preferences</a> &bull;
+        <a href="#">Unsubscribe</a>
+      </p>
+    </div>
+
+  </div>
+</body>
+</html>
