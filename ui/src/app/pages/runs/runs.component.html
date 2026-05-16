@@ -1,0 +1,96 @@
+<div class="runs-page">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Run History</h2>
+    <span class="text-muted small">{{ state.total() }} total runs</span>
+  </div>
+
+  @if (state.error()) {
+    <div class="alert alert-danger">{{ state.error() }}</div>
+  }
+
+  @if (state.loading()) {
+    <div class="text-center py-4">
+      <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
+      <span class="ms-2">Loading runs...</span>
+    </div>
+  }
+
+  @if (!state.loading() && state.runs().length === 0) {
+    <p class="text-muted">No runs found. Trigger a search from the Topics page.</p>
+  }
+
+  @for (run of state.runs(); track run.id) {
+    <div class="card mb-2">
+      <div
+        class="card-header d-flex justify-content-between align-items-center"
+        style="cursor: pointer"
+        (click)="state.selectRun(run.id)"
+      >
+        <div>
+          <strong>{{ run.topicName ?? 'Unknown Topic' }}</strong>
+          <span class="ms-2 text-muted small">{{ run.startedAt | date: 'MMM d, y h:mm a' }}</span>
+        </div>
+        <div class="d-flex gap-3 align-items-center">
+          <span class="badge"
+            [class.bg-success]="run.status === 'completed'"
+            [class.bg-warning]="run.status === 'running'"
+            [class.bg-danger]="run.status === 'failed'"
+          >{{ run.status }}</span>
+          <span class="text-muted small">{{ run.discoveredCount }} found · {{ run.emailedCount }} emailed</span>
+          <span class="text-muted">{{ state.selectedRunId() === run.id ? '▲' : '▼' }}</span>
+        </div>
+      </div>
+
+      @if (state.selectedRunId() === run.id) {
+        <div class="card-body">
+          @if (state.loadingVideos()) {
+            <div class="text-center py-2">
+              <div class="spinner-border spinner-border-sm" role="status"></div>
+            </div>
+          } @else if (state.selectedRunVideos().length === 0) {
+            <p class="text-muted mb-0">No videos recorded for this run.</p>
+          } @else {
+            <div class="table-responsive">
+              <table class="table table-sm table-hover mb-0">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Channel</th>
+                    <th>Score</th>
+                    <th>Emailed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (v of state.selectedRunVideos(); track v.videoId) {
+                    <tr>
+                      <td>
+                        <a [href]="v.url" target="_blank" rel="noopener">{{ v.title }}</a>
+                      </td>
+                      <td class="text-muted small">{{ v.channelTitle ?? '—' }}</td>
+                      <td>{{ (v.finalScore * 100).toFixed(0) }}%</td>
+                      <td>{{ v.includedInEmail ? '✓' : '' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (state.total() > state.pageSize()) {
+    <div class="d-flex justify-content-center gap-2 mt-3">
+      <button class="btn btn-sm btn-outline-secondary"
+        [disabled]="state.page() === 1"
+        (click)="state.prevPage()">← Prev</button>
+      <span class="align-self-center text-muted small">
+        Page {{ state.page() }} of {{ state.totalPages() }}
+      </span>
+      <button class="btn btn-sm btn-outline-secondary"
+        [disabled]="state.page() === state.totalPages()"
+        (click)="state.nextPage()">Next →</button>
+    </div>
+  }
+</div>

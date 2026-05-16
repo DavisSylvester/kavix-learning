@@ -1,0 +1,9 @@
+.runs-page {
+  .card-header {
+    user-select: none;
+
+    &:hover {
+      background-color: var(--bs-light);
+    }
+  }
+}

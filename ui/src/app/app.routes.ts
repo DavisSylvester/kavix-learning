@@ -12,5 +12,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/videos/videos.component').then((m) => m.VideosComponent),
   },
+  {
+    path: 'runs',
+    loadComponent: () =>
+      import('./pages/runs/runs.component').then((m) => m.RunsComponent),
+  },
   { path: '**', redirectTo: '/topics' },
 ];
