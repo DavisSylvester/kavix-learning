@@ -25,8 +25,8 @@ export interface RunRow {
 }
 
 export interface ListRunsResult {
-  runs: RunRow[];
-  total: number;
+  data: RunRow[];
+  count: number;
   page: number;
   pageSize: number;
 }
@@ -101,12 +101,7 @@ export async function listRuns(params: ListRunsParams): Promise<ListRunsResult> 
       .where(whereClause),
   ]);
 
-  return {
-    runs: runRows as RunRow[],
-    total: totalResult[0]?.count ?? 0,
-    page,
-    pageSize,
-  };
+  return { data: runRows as RunRow[], count: totalResult[0]?.count ?? 0, page, pageSize };
 }
 
 export async function getRunById(id: string): Promise<RunRow | null> {

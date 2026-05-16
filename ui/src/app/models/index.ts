@@ -38,6 +38,11 @@ export interface Video {
   defaultLanguage: string;
 }
 
+export interface TopicsResponse {
+  data: Topic[];
+  count: number;
+}
+
 export interface VideosResponse {
   videos: Video[];
   total: number;
@@ -75,8 +80,8 @@ export interface RunVideo extends Video {
 }
 
 export interface RunsResponse {
-  runs: Run[];
-  total: number;
+  data: Run[];
+  count: number;
   page: number;
   pageSize: number;
 }

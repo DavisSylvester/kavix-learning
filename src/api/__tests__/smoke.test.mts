@@ -39,7 +39,8 @@ describe("API smoke tests", () => {
   it("GET /v1/topics returns 200", async () => {
     const res = await fetch(`${base}/v1/topics`);
     expect(res.status).toBe(200);
-    const body = await res.json() as unknown[];
-    expect(Array.isArray(body)).toBe(true);
+    const body = await res.json() as { data: unknown[]; count: number };
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(typeof body.count).toBe("number");
   });
 });

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import type {
   Topic,
   TopicQuery,
+  TopicsResponse,
   VideosResponse,
   Run,
   RunDetail,
@@ -19,8 +20,8 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/v1';
 
-  getTopics(): Observable<Topic[]> {
-    return this.http.get<Topic[]>(`${this.base}/topics`);
+  getTopics(): Observable<TopicsResponse> {
+    return this.http.get<TopicsResponse>(`${this.base}/topics`);
   }
 
   createTopic(name: string): Observable<Omit<Topic, 'queries' | 'videoCount'>> {

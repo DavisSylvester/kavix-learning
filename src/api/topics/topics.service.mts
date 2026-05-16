@@ -27,7 +27,12 @@ interface TopicWithDetails extends TopicRow {
   queries: TopicQueryRow[];
 }
 
-export async function getAllTopics(): Promise<TopicWithDetails[]> {
+export interface TopicsCollection {
+  data: TopicWithDetails[];
+  count: number;
+}
+
+export async function getAllTopics(): Promise<TopicsCollection> {
   const allTopics = await db.select().from(topics).orderBy(topics.id);
   const allQueries = await db.select().from(topicQueries).orderBy(topicQueries.priority);
   const videoCounts = await db
@@ -55,12 +60,13 @@ export async function getAllTopics(): Promise<TopicWithDetails[]> {
       .map((r) => [r.topicId, r]),
   );
 
-  return allTopics.map((topic) => ({
+  const result = allTopics.map((topic) => ({
     ...topic,
     videoCount: countMap.get(topic.id) ?? 0,
     lastRun: lastRunMap.get(topic.id) ?? null,
     queries: allQueries.filter((q) => q.topicId === topic.id),
   }));
+  return { data: result, count: result.length };
 }
 
 export async function createTopic(name: string): Promise<TopicRow> {
@@ -73,6 +79,9 @@ export async function createTopic(name: string): Promise<TopicRow> {
     .insert(topics)
     .values({ name: name.trim(), slug, isActive: 1 })
     .returning();
+  if (!topic) {
+    throw new Error('Insert failed: no row returned');
+  }
   return topic;
 }
 
@@ -93,7 +102,7 @@ export async function updateTopic(
     .set(updates)
     .where(eq(topics.id, id))
     .returning();
-  return updated;
+  return updated ?? null;
 }
 
 export async function deleteTopic(id: number): Promise<boolean> {
@@ -145,6 +154,9 @@ export async function addQuery(
       isActive: 1,
     })
     .returning();
+  if (!query) {
+    throw new Error('Insert failed: no row returned');
+  }
   return query;
 }
 

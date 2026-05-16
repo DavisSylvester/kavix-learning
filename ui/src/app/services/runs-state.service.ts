@@ -30,8 +30,8 @@ export class RunsStateService {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          this.runs.set(res.runs);
-          this.total.set(res.total);
+          this.runs.set(res.data);
+          this.total.set(res.count);
           this.loading.set(false);
         },
         error: () => {

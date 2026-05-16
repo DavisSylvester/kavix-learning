@@ -11,9 +11,9 @@ describe("Runs endpoints", () => {
   it("GET /v1/runs returns 200 with runs array and pagination", async () => {
     const res = await fetch(`${base}/v1/runs`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { runs: unknown[]; total: number; page: number; pageSize: number };
-    expect(Array.isArray(body.runs)).toBe(true);
-    expect(typeof body.total).toBe("number");
+    const body = await res.json() as { data: unknown[]; count: number; page: number; pageSize: number };
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(typeof body.count).toBe("number");
     expect(body.page).toBe(1);
     expect(body.pageSize).toBe(20);
   });
@@ -21,9 +21,9 @@ describe("Runs endpoints", () => {
   it("GET /v1/runs?topicId=999 returns empty array", async () => {
     const res = await fetch(`${base}/v1/runs?topicId=999`);
     expect(res.status).toBe(200);
-    const body = await res.json() as { runs: unknown[]; total: number };
-    expect(body.runs).toHaveLength(0);
-    expect(body.total).toBe(0);
+    const body = await res.json() as { data: unknown[]; count: number };
+    expect(body.data).toHaveLength(0);
+    expect(body.count).toBe(0);
   });
 
   it("GET /v1/runs/:id returns 404 for unknown id", async () => {
