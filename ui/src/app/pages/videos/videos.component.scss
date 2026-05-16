@@ -10,16 +10,22 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
-/* Make the video title slightly more prominent */
 .table .link-dark {
   font-size: 0.97rem;
   line-height: 1.35;
 }
 
-/* Compact row padding */
 .table tbody td {
   padding: 0.75rem 0.85rem;
   vertical-align: middle;
+}
+
+/* Selection action bar */
+.selection-bar {
+  background: var(--color-accent-light);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
 }
 
 /* Thumbnail with play overlay */
@@ -101,7 +107,26 @@
   overflow: hidden;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
   display: flex;
+  flex-direction: row;
+}
+
+.player-modal--with-queue {
+  max-width: 1200px;
+}
+
+.player-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
+}
+
+.player-queue-sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .player-header {
@@ -160,7 +185,7 @@
 .player-frame {
   position: relative;
   width: 100%;
-  padding-top: 56.25%; /* 16:9 */
+  padding-top: 56.25%;
   background: #000;
 
   iframe {
