@@ -9,18 +9,22 @@ const apiRoutes = new Elysia({ prefix: "/v1" })
   .use(topicsRouter)
   .use(videosRouter);
 
-// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-export function createApp() {
+export function createApp(): Elysia {
   return new Elysia()
     .use(cors({ origin: ["http://localhost:4200"] }))
     .use(openapi({ path: "/swagger" }))
     .use(tracePlugin)
     .get("/", () => new Response(null, { status: 302, headers: { Location: "/swagger" } }))
     .get("/health", () => ({ status: "ok" }))
-    .get("/ready", async () => {
-      const { db } = await import("../repository/db.mts");
-      db.$client.run("SELECT 1");
-      return { status: "ready", db: "ok" };
+    .get("/ready", async ({ set }) => {
+      try {
+        const { db } = await import("../repository/db.mts");
+        db.$client.run("SELECT 1");
+        return { status: "ready", db: "ok" };
+      } catch {
+        set.status = 503;
+        return { status: "not-ready", db: "failed" };
+      }
     })
     .use(apiRoutes);
 }
