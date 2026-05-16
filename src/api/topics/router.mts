@@ -1,7 +1,15 @@
 import { Elysia, t } from 'elysia';
 import { eq, sql, desc } from 'drizzle-orm';
 import { db } from '../../repository/db.mts';
-import { topics, topicQueries, runVideos, runs } from '../../repository/schema.mts';
+import {
+  topics,
+  topicQueries,
+  runVideos,
+  runs,
+  ratings,
+  channelPreferences,
+  keywordPreferences,
+} from '../../repository/schema.mts';
 import { runTopic } from '../../jobs/run-topic.mts';
 import { logger } from '../../config/logger.mts';
 
@@ -198,5 +206,50 @@ export const topicsRouter = new Elysia()
         isActive: t.Optional(t.Number({ minimum: 0, maximum: 1 })),
       }),
       detail: { summary: 'Update a topic name or active status' },
+    },
+  )
+
+  .delete(
+    '/topics/:id',
+    async ({ params, set }) => {
+      const topicId = Number(params.id);
+
+      const existing = await db
+        .select({ id: topics.id })
+        .from(topics)
+        .where(eq(topics.id, topicId))
+        .limit(1)
+        .then((rows) => rows[0]);
+
+      if (!existing) {
+        set.status = 404;
+        return { error: "Topic not found" };
+      }
+
+      // Cascade delete: run_videos → ratings → channel_preferences → keyword_preferences → runs → topic_queries → topics
+      db.transaction((tx) => {
+        const topicRuns = tx
+          .select({ id: runs.id })
+          .from(runs)
+          .where(eq(runs.topicId, topicId))
+          .all();
+
+        for (const run of topicRuns) {
+          tx.delete(runVideos).where(eq(runVideos.runId, run.id)).run();
+        }
+
+        tx.delete(ratings).where(eq(ratings.topicId, topicId)).run();
+        tx.delete(channelPreferences).where(eq(channelPreferences.topicId, topicId)).run();
+        tx.delete(keywordPreferences).where(eq(keywordPreferences.topicId, topicId)).run();
+        tx.delete(runs).where(eq(runs.topicId, topicId)).run();
+        tx.delete(topicQueries).where(eq(topicQueries.topicId, topicId)).run();
+        tx.delete(topics).where(eq(topics.id, topicId)).run();
+      });
+
+      return { success: true, deletedId: topicId };
+    },
+    {
+      params: t.Object({ id: t.String() }),
+      detail: { summary: "Delete a topic and all associated queries, runs, and ratings" },
     },
   );
