@@ -6,12 +6,14 @@ import { topicsRouter } from "./topics/router.mts";
 import { videosRouter } from "./videos/router.mts";
 import { runsRouter } from "./runs/router.mts";
 import { ratingsRouter } from "./ratings/router.mts";
+import { statsRouter } from "./stats/router.mts";
 
 const apiRoutes = new Elysia({ prefix: "/v1" })
   .use(topicsRouter)
   .use(videosRouter)
   .use(runsRouter)
-  .use(ratingsRouter);
+  .use(ratingsRouter)
+  .use(statsRouter);
 
 export function createApp() {
   return new Elysia()
