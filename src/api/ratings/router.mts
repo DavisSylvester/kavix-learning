@@ -1,7 +1,5 @@
 import { Elysia, t } from "elysia";
-import { eq } from "drizzle-orm";
-import { db } from "../../repository/db.mts";
-import { ratings } from "../../repository/schema.mts";
+import { submitRating, getRatingsForVideo } from "./ratings.service.mts";
 
 export const ratingsRouter = new Elysia()
   .onError(({ code, error, set }) => {
@@ -13,18 +11,15 @@ export const ratingsRouter = new Elysia()
   .post(
     "/ratings",
     async ({ body, set }) => {
-      const inserted = await db
-        .insert(ratings)
-        .values({
-          topicId: body.topicId,
-          videoId: body.videoId,
-          rating: body.rating,
-          feedback: body.feedback ?? null,
-        })
-        .returning();
+      const rating = await submitRating({
+        topicId: body.topicId,
+        videoId: body.videoId,
+        rating: body.rating,
+        feedback: body.feedback ?? null,
+      });
 
       set.status = 201;
-      return inserted[0];
+      return rating;
     },
     {
       body: t.Object({
@@ -39,22 +34,7 @@ export const ratingsRouter = new Elysia()
   .get(
     "/videos/:videoId/ratings",
     async ({ params }) => {
-      const rows = await db
-        .select()
-        .from(ratings)
-        .where(eq(ratings.videoId, params.videoId));
-
-      const total = rows.length;
-      const averageRating =
-        total === 0
-          ? 0
-          : rows.reduce((sum, r) => sum + r.rating, 0) / total;
-
-      return {
-        ratings: rows,
-        averageRating,
-        total,
-      };
+      return getRatingsForVideo(params.videoId);
     },
     {
       params: t.Object({ videoId: t.String() }),
