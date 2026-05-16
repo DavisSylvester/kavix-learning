@@ -1,6 +1,7 @@
 import { Injectable, inject, signal, computed, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService } from './api.service';
+import { QueueStateService } from './queue-state.service';
 import type { Topic, Video } from '../models';
 
 function todayString(): string {
@@ -20,6 +21,7 @@ function normalizeVideo(v: Video): Video {
 export class VideosStateService {
   private readonly api = inject(ApiService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly queueState = inject(QueueStateService);
 
   readonly videos = signal<Video[]>([]);
   readonly total = signal(0);
@@ -189,6 +191,7 @@ export class VideosStateService {
         next: () => {
           this.videos.update((all) => all.filter((v) => v.videoId !== video.videoId));
           this.total.update((n) => n - 1);
+          this.queueState.removeFromQueue(video.videoId);
           this.deleteTarget.set(null);
           this.deleteReason.set('');
           this.deleting.set(false);

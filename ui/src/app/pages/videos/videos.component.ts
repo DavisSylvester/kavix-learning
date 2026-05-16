@@ -39,9 +39,15 @@ export class VideosComponent implements OnInit, OnDestroy {
     window.removeEventListener('message', this.messageHandler);
   }
 
+  closePlayer(): void {
+    this.state.closePlayer();
+    this.queueState.isPlaying.set(false);
+  }
+
   getEmbedUrl(videoId: string): SafeResourceUrl {
+    const origin = encodeURIComponent(window.location.origin);
     return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&enablejsapi=1`,
+      `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&enablejsapi=1&origin=${origin}`,
     );
   }
 
