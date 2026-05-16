@@ -9,7 +9,7 @@ const apiRoutes = new Elysia({ prefix: "/v1" })
   .use(topicsRouter)
   .use(videosRouter);
 
-export function createApp(): Elysia {
+export function createApp() {
   return new Elysia()
     .use(cors({ origin: ["http://localhost:4200"] }))
     .use(openapi({ path: "/swagger" }))
