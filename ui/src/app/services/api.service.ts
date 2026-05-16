@@ -61,13 +61,22 @@ export class ApiService {
     );
   }
 
-  getVideos(page = 1, pageSize = 50, date?: string, englishOnly = true): Observable<VideosResponse> {
+  getVideos(
+    page = 1,
+    pageSize = 50,
+    date?: string,
+    englishOnly = true,
+    isShort?: '0' | '1',
+    topicId?: number,
+  ): Observable<VideosResponse> {
     const params: Record<string, string> = {
       page: String(page),
       pageSize: String(pageSize),
       englishOnly: String(englishOnly),
     };
     if (date) params['date'] = date;
+    if (isShort !== undefined) params['isShort'] = isShort;
+    if (topicId !== undefined) params['topicId'] = String(topicId);
     return this.http.get<VideosResponse>(`${this.base}/videos`, { params });
   }
 

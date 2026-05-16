@@ -1,7 +1,7 @@
 import { Injectable, inject, signal, computed, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService } from './api.service';
-import type { Video } from '../models';
+import type { Topic, Video } from '../models';
 
 function todayString(): string {
   return new Date().toISOString().slice(0, 10);
@@ -36,6 +36,16 @@ export class VideosStateService {
   readonly submittingRating = signal(false);
   readonly selectedVideo = signal<Video | null>(null);
 
+  // Filter signals
+  readonly shortsFilter = signal<'all' | 'shorts' | 'no-shorts'>('all');
+  readonly topicFilter = signal<number | null>(null);
+  readonly topics = signal<Topic[]>([]);
+
+  // Checkbox selection
+  readonly selectedVideoIds = signal<Set<string>>(new Set());
+  readonly hasSelection = computed(() => this.selectedVideoIds().size > 0);
+  readonly selectionCount = computed(() => this.selectedVideoIds().size);
+
   readonly filteredVideos = computed(() => {
     const term = this.searchTerm().toLowerCase().trim();
     const all = this.videos();
@@ -46,6 +56,10 @@ export class VideosStateService {
         (v.channelTitle ?? '').toLowerCase().includes(term),
     );
   });
+
+  readonly selectedVideos = computed(() =>
+    this.filteredVideos().filter((v) => this.selectedVideoIds().has(v.videoId)),
+  );
 
   readonly totalPages = computed(() =>
     Math.max(1, Math.ceil(this.total() / this.pageSize())),
@@ -60,9 +74,18 @@ export class VideosStateService {
   loadVideos(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.clearSelection();
+
     const date = this.selectedDate();
+
+    let isShort: '0' | '1' | undefined;
+    if (this.shortsFilter() === 'shorts') isShort = '1';
+    else if (this.shortsFilter() === 'no-shorts') isShort = '0';
+
+    const topicId = this.topicFilter() ?? undefined;
+
     this.api
-      .getVideos(this.page(), this.pageSize(), date || undefined)
+      .getVideos(this.page(), this.pageSize(), date || undefined, true, isShort, topicId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
@@ -75,6 +98,16 @@ export class VideosStateService {
           this.error.set('Failed to load videos. Is the API server running? (bun run dev:api)');
           this.loading.set(false);
         },
+      });
+  }
+
+  loadTopics(): void {
+    this.api
+      .getTopics()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => this.topics.set(res.data),
+        error: (err: unknown) => console.error('[VideosStateService] loadTopics error:', err),
       });
   }
 
@@ -98,6 +131,39 @@ export class VideosStateService {
     this.selectedDate.set(todayString());
     this.page.set(1);
     this.loadVideos();
+  }
+
+  setShortsFilter(value: 'all' | 'shorts' | 'no-shorts'): void {
+    this.shortsFilter.set(value);
+    this.page.set(1);
+    this.loadVideos();
+  }
+
+  setTopicFilter(topicId: number | null): void {
+    this.topicFilter.set(topicId);
+    this.page.set(1);
+    this.loadVideos();
+  }
+
+  toggleSelect(videoId: string): void {
+    this.selectedVideoIds.update((set) => {
+      const next = new Set(set);
+      if (next.has(videoId)) next.delete(videoId);
+      else next.add(videoId);
+      return next;
+    });
+  }
+
+  selectAll(): void {
+    this.selectedVideoIds.set(new Set(this.filteredVideos().map((v) => v.videoId)));
+  }
+
+  clearSelection(): void {
+    this.selectedVideoIds.set(new Set());
+  }
+
+  isSelected(videoId: string): boolean {
+    return this.selectedVideoIds().has(videoId);
   }
 
   promptDelete(video: Video): void {
