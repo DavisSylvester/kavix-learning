@@ -163,4 +163,40 @@ export const topicsRouter = new Elysia()
       params: t.Object({ id: t.String() }),
       detail: { summary: 'Delete a query' },
     },
+  )
+
+  .patch(
+    '/topics/:id',
+    async ({ params, body, set }) => {
+      if (body.name === undefined && body.isActive === undefined) {
+        set.status = 400;
+        return { error: 'At least one of name or isActive is required' };
+      }
+      const existing = await db
+        .select()
+        .from(topics)
+        .where(eq(topics.id, Number(params.id)))
+        .then((rows) => rows[0]);
+      if (!existing) {
+        set.status = 404;
+        return { error: 'Topic not found' };
+      }
+      const updates: { name?: string; isActive?: number } = {};
+      if (body.name !== undefined) updates.name = body.name;
+      if (body.isActive !== undefined) updates.isActive = body.isActive;
+      const [updated] = await db
+        .update(topics)
+        .set(updates)
+        .where(eq(topics.id, Number(params.id)))
+        .returning();
+      return updated;
+    },
+    {
+      params: t.Object({ id: t.String() }),
+      body: t.Object({
+        name: t.Optional(t.String({ minLength: 1 })),
+        isActive: t.Optional(t.Number({ minimum: 0, maximum: 1 })),
+      }),
+      detail: { summary: 'Update a topic name or active status' },
+    },
   );
