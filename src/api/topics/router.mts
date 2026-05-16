@@ -37,7 +37,7 @@ export const topicsRouter = new Elysia()
 
   .post(
     '/topics/:id/search',
-    async ({ params }) => {
+    async ({ params, set }) => {
       logger.info({ topicId: params.id }, 'Search request received');
       const topic = await db
         .select()
@@ -46,7 +46,8 @@ export const topicsRouter = new Elysia()
         .then((rows) => rows[0]);
       if (!topic) {
         logger.warn({ topicId: params.id }, 'Topic not found');
-        return new Response('Topic not found', { status: 404 });
+        set.status = 404;
+        return { error: 'Topic not found' };
       }
       logger.info({ topicId: topic.id, topicName: topic.name }, 'Firing runTopic');
       runTopic(topic.id, topic.name).catch((err: unknown) => {
