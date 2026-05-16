@@ -6,7 +6,7 @@ import type { Topic, TopicQuery, VideosResponse } from '../models';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = '/api/v1';
+  private readonly base = '/v1';
 
   getTopics(): Observable<Topic[]> {
     return this.http.get<Topic[]>(`${this.base}/topics`);
