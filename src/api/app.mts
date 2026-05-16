@@ -4,10 +4,12 @@ import { openapi } from "@elysiajs/openapi";
 import { tracePlugin } from "./plugins/trace.plugin.mts";
 import { topicsRouter } from "./topics/router.mts";
 import { videosRouter } from "./videos/router.mts";
+import { runsRouter } from "./runs/router.mts";
 
 const apiRoutes = new Elysia({ prefix: "/v1" })
   .use(topicsRouter)
-  .use(videosRouter);
+  .use(videosRouter)
+  .use(runsRouter);
 
 export function createApp() {
   return new Elysia()
