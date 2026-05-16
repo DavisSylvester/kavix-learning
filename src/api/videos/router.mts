@@ -57,7 +57,7 @@ export const videosRouter = new Elysia().get(
 )
   .delete(
     '/videos/:videoId',
-    async ({ params, body, error: err }) => {
+    async ({ params, body, set }) => {
       const { videoId } = params;
 
       const existing = await db
@@ -67,7 +67,8 @@ export const videosRouter = new Elysia().get(
         .limit(1);
 
       if (existing.length === 0) {
-        return err(404, { error: 'Video not found' });
+        set.status = 404;
+        return { error: "Video not found" };
       }
 
       db.transaction((tx) => {
