@@ -9,7 +9,7 @@
 </div>
 
 <!-- Filters -->
-<div class="row g-2 mb-3">
+<div class="row g-2 mb-3 align-items-center">
   <div class="col-auto d-flex align-items-center gap-2">
     <label class="form-label mb-0 fw-semibold">Date:</label>
     <input
@@ -40,6 +40,46 @@
       class="form-control form-control-sm"
       placeholder="Filter by title or channel..."
     />
+  </div>
+  <!-- Shorts toggle -->
+  <div class="col-auto">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Shorts filter">
+      <button
+        type="button"
+        class="btn"
+        [class.btn-secondary]="state.shortsFilter() === 'all'"
+        [class.btn-outline-secondary]="state.shortsFilter() !== 'all'"
+        (click)="state.setShortsFilter('all')"
+      >All</button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-secondary]="state.shortsFilter() === 'no-shorts'"
+        [class.btn-outline-secondary]="state.shortsFilter() !== 'no-shorts'"
+        (click)="state.setShortsFilter('no-shorts')"
+      >No Shorts</button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-secondary]="state.shortsFilter() === 'shorts'"
+        [class.btn-outline-secondary]="state.shortsFilter() !== 'shorts'"
+        (click)="state.setShortsFilter('shorts')"
+      >Shorts</button>
+    </div>
+  </div>
+  <!-- Topic dropdown -->
+  <div class="col-auto">
+    <select
+      class="form-select form-select-sm"
+      style="width: 160px"
+      [ngModel]="state.topicFilter()"
+      (ngModelChange)="state.setTopicFilter($event ? +$event : null)"
+    >
+      <option [ngValue]="null">All Topics</option>
+      @for (topic of state.topics(); track topic.id) {
+        <option [ngValue]="topic.id">{{ topic.name }}</option>
+      }
+    </select>
   </div>
 </div>
 

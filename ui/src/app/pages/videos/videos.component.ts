@@ -17,6 +17,7 @@ export class VideosComponent implements OnInit {
 
   ngOnInit(): void {
     this.state.loadVideos();
+    this.state.loadTopics();
   }
 
   getEmbedUrl(videoId: string): SafeResourceUrl {
