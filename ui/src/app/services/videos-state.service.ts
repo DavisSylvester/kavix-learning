@@ -34,6 +34,7 @@ export class VideosStateService {
   readonly deleting = signal(false);
   readonly ratingsByVideoId = signal<Map<string, number>>(new Map());
   readonly submittingRating = signal(false);
+  readonly selectedVideo = signal<Video | null>(null);
 
   readonly filteredVideos = computed(() => {
     const term = this.searchTerm().toLowerCase().trim();
@@ -173,5 +174,13 @@ export class VideosStateService {
 
   getRatingForVideo(videoId: string): number {
     return this.ratingsByVideoId().get(videoId) ?? 0;
+  }
+
+  openPlayer(video: Video): void {
+    this.selectedVideo.set(video);
+  }
+
+  closePlayer(): void {
+    this.selectedVideo.set(null);
   }
 }

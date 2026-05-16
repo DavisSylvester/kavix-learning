@@ -70,16 +70,19 @@
         @for (video of state.filteredVideos(); track video.videoId) {
           <tr>
             <td>
-              @if (video.thumbnailUrl) {
-                <img
-                  [src]="video.thumbnailUrl"
-                  [alt]="video.title"
-                  class="thumbnail-sm"
-                  loading="lazy"
-                />
-              } @else {
-                <div class="thumbnail-placeholder">No image</div>
-              }
+              <div class="thumbnail-wrap" (click)="state.openPlayer(video)" title="Play video">
+                @if (video.thumbnailUrl) {
+                  <img
+                    [src]="video.thumbnailUrl"
+                    [alt]="video.title"
+                    class="thumbnail-sm"
+                    loading="lazy"
+                  />
+                } @else {
+                  <div class="thumbnail-placeholder">No image</div>
+                }
+                <div class="thumbnail-play-overlay">▶</div>
+              </div>
             </td>
             <td>
               <div class="d-flex align-items-start gap-2 flex-wrap">
@@ -178,6 +181,47 @@
       </button>
     </div>
   }
+}
+
+<!-- Video player modal -->
+@if (state.selectedVideo(); as video) {
+  <div
+    class="player-backdrop"
+    (click)="state.closePlayer()"
+    (keydown.escape)="state.closePlayer()"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="player-modal" (click)="$event.stopPropagation()">
+      <div class="player-header">
+        <span class="player-title" [title]="video.title">{{ video.title }}</span>
+        <div class="player-header-actions">
+          <a
+            [href]="video.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="player-yt-link"
+            title="Open in YouTube"
+          >↗ YouTube</a>
+          <button class="player-close" (click)="state.closePlayer()" aria-label="Close player">×</button>
+        </div>
+      </div>
+      <div class="player-frame">
+        <iframe
+          [src]="getEmbedUrl(video.videoId)"
+          [title]="video.title"
+          frameborder="0"
+          allow="autoplay; fullscreen; picture-in-picture; web-share"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <div class="player-footer">
+        <span class="text-muted small">{{ video.channelTitle }}</span>
+        <span class="text-muted small">{{ video.publishedAt | date: 'mediumDate' }}</span>
+      </div>
+    </div>
+  </div>
 }
 
 <!-- Delete confirmation modal -->
