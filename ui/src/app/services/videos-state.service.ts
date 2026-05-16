@@ -32,6 +32,8 @@ export class VideosStateService {
   readonly deleteTarget = signal<Video | null>(null);
   readonly deleteReason = signal('');
   readonly deleting = signal(false);
+  readonly ratingsByVideoId = signal<Map<string, number>>(new Map());
+  readonly submittingRating = signal(false);
 
   readonly filteredVideos = computed(() => {
     const term = this.searchTerm().toLowerCase().trim();
@@ -144,5 +146,32 @@ export class VideosStateService {
       this.page.update((p) => p + 1);
       this.loadVideos();
     }
+  }
+
+  setRating(videoId: string, topicId: number, rating: number): void {
+    if (this.submittingRating()) return;
+    this.submittingRating.set(true);
+    this.api
+      .submitRating(topicId, videoId, rating)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (saved) => {
+          this.ratingsByVideoId.update((map) => {
+            const next = new Map(map);
+            next.set(videoId, saved.rating);
+            return next;
+          });
+          this.submittingRating.set(false);
+        },
+        error: (err: unknown) => {
+          console.error('[VideosStateService] setRating error:', err);
+          this.submittingRating.set(false);
+          this.error.set('Failed to save rating.');
+        },
+      });
+  }
+
+  getRatingForVideo(videoId: string): number {
+    return this.ratingsByVideoId().get(videoId) ?? 0;
   }
 }

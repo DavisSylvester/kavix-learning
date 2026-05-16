@@ -90,13 +90,27 @@
                     title="YouTube Short (60s or less)"
                   >&#9654; Short</span>
                 }
-                <a
-                  [href]="video.isShort ? 'https://www.youtube.com/shorts/' + video.videoId : video.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="fw-semibold text-decoration-none link-dark"
-                  [title]="video.title"
-                >{{ video.title }}</a>
+                <div class="d-flex flex-column gap-1">
+                  <a
+                    [href]="video.isShort ? 'https://www.youtube.com/shorts/' + video.videoId : video.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="fw-semibold text-decoration-none link-dark"
+                    [title]="video.title"
+                  >{{ video.title }}</a>
+                  <div class="video-rating">
+                    @for (star of [1, 2, 3, 4, 5]; track star) {
+                      <button
+                        class="btn btn-link p-0 me-1 star-btn"
+                        [class.text-warning]="state.getRatingForVideo(video.videoId) >= star"
+                        [class.text-muted]="state.getRatingForVideo(video.videoId) < star"
+                        [disabled]="state.submittingRating()"
+                        (click)="state.setRating(video.videoId, 1, star)"
+                        [title]="'Rate ' + star + ' star' + (star === 1 ? '' : 's')"
+                      >★</button>
+                    }
+                  </div>
+                </div>
               </div>
             </td>
             <td class="text-muted small">
