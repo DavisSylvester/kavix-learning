@@ -5,11 +5,13 @@ import { tracePlugin } from "./plugins/trace.plugin.mts";
 import { topicsRouter } from "./topics/router.mts";
 import { videosRouter } from "./videos/router.mts";
 import { runsRouter } from "./runs/router.mts";
+import { ratingsRouter } from "./ratings/router.mts";
 
 const apiRoutes = new Elysia({ prefix: "/v1" })
   .use(topicsRouter)
   .use(videosRouter)
-  .use(runsRouter);
+  .use(runsRouter)
+  .use(ratingsRouter);
 
 export function createApp() {
   return new Elysia()
