@@ -44,3 +44,68 @@ export interface VideosResponse {
   page: number;
   pageSize: number;
 }
+
+export interface Run {
+  id: string;
+  topicId: number;
+  topicName: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  status: 'running' | 'completed' | 'failed';
+  discoveredCount: number;
+  shortlistedCount: number;
+  emailedCount: number;
+}
+
+export interface RunDetail extends Run {
+  htmlPath: string | null;
+  logPath: string | null;
+  lastPublishedAfter: string | null;
+}
+
+export interface RunVideo extends Video {
+  queryText: string;
+  ruleScore: number;
+  llmScore: number;
+  finalScore: number;
+  reason: string | null;
+  summary: string | null;
+  includedInEmail: 0 | 1;
+  rankPosition: number | null;
+}
+
+export interface RunsResponse {
+  runs: Run[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface RunVideosResponse {
+  videos: RunVideo[];
+  total: number;
+}
+
+export interface Rating {
+  id: number;
+  topicId: number;
+  videoId: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  feedback: string | null;
+  ratedAt: string;
+}
+
+export interface RatingsResponse {
+  ratings: Rating[];
+  averageRating: number;
+  total: number;
+}
+
+export interface Stats {
+  totalVideos: number;
+  totalTopics: number;
+  totalRatings: number;
+  runsToday: number;
+  videosDiscoveredToday: number;
+  avgRating: number;
+}
