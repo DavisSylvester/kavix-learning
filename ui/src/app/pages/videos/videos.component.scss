@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+
+.table-responsive {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+/* Make the video title slightly more prominent */
+.table .link-dark {
+  font-size: 0.97rem;
+  line-height: 1.35;
+}
+
+/* Compact row padding */
+.table tbody td {
+  padding: 0.75rem 0.85rem;
+  vertical-align: middle;
+}

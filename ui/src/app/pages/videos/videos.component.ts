@@ -8,6 +8,7 @@ import { VideosStateService } from '../../services/videos-state.service';
   standalone: true,
   imports: [FormsModule, DatePipe],
   templateUrl: './videos.component.html',
+  styleUrl: './videos.component.scss',
 })
 export class VideosComponent implements OnInit {
   readonly state = inject(VideosStateService);
