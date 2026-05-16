@@ -7,6 +7,8 @@ export interface ListVideosParams {
   pageSize: number;
   date: string | null;
   englishOnly: boolean;
+  isShort: boolean | null;
+  topicId: number | null;
 }
 
 export interface VideoRow {
@@ -31,15 +33,13 @@ export interface ListVideosResult {
 }
 
 export async function listVideos(params: ListVideosParams): Promise<ListVideosResult> {
-  const { page, pageSize, date, englishOnly } = params;
+  const { page, pageSize, date, englishOnly, isShort, topicId } = params;
   const offset = (page - 1) * pageSize;
 
   const dateFilter = date
     ? sql`date(${videos.firstSeenAt}) = ${date}`
     : sql`1=1`;
 
-  // English filter: keep videos where defaultLanguage starts with 'en' OR is empty/unknown
-  // Empty means YouTube didn't report a language — we include those rather than hiding them
   const langFilter = englishOnly
     ? or(
         sql`${videos.defaultLanguage} = ''`,
@@ -47,7 +47,20 @@ export async function listVideos(params: ListVideosParams): Promise<ListVideosRe
       )!
     : sql`1=1`;
 
-  const whereClause = sql`(${dateFilter}) AND (${langFilter})`;
+  const shortFilter = isShort !== null
+    ? sql`${videos.isShort} = ${isShort ? 1 : 0}`
+    : sql`1=1`;
+
+  // Uses EXISTS subquery to avoid duplicate rows when a video appears in multiple runs
+  const topicFilter = topicId !== null
+    ? sql`EXISTS (
+        SELECT 1 FROM run_videos rv
+        WHERE rv.video_id = ${videos.videoId}
+          AND rv.topic_id = ${topicId}
+      )`
+    : sql`1=1`;
+
+  const whereClause = sql`(${dateFilter}) AND (${langFilter}) AND (${shortFilter}) AND (${topicFilter})`;
 
   const [allVideos, totalResult] = await Promise.all([
     db

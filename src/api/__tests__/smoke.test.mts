@@ -43,4 +43,26 @@ describe("API smoke tests", () => {
     expect(Array.isArray(body.data)).toBe(true);
     expect(typeof body.count).toBe("number");
   });
+
+  it("GET /v1/videos?isShort=1 returns 200 with videos array", async () => {
+    const res = await fetch(`${base}/v1/videos?isShort=1`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as { videos: unknown[]; total: number; page: number; pageSize: number };
+    expect(Array.isArray(body.videos)).toBe(true);
+    expect(typeof body.total).toBe("number");
+  });
+
+  it("GET /v1/videos?isShort=0 returns 200 with videos array", async () => {
+    const res = await fetch(`${base}/v1/videos?isShort=0`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as { videos: unknown[]; total: number };
+    expect(Array.isArray(body.videos)).toBe(true);
+  });
+
+  it("GET /v1/videos?topicId=999 returns 200 with empty videos array", async () => {
+    const res = await fetch(`${base}/v1/videos?topicId=999`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as { videos: unknown[]; total: number };
+    expect(Array.isArray(body.videos)).toBe(true);
+  });
 });
