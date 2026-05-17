@@ -8,9 +8,26 @@
       <a class="nav-link px-3" routerLink="/videos" routerLinkActive="active">
         Videos
       </a>
+      <a class="nav-link px-3" routerLink="/runs" routerLinkActive="active">
+        Runs
+      </a>
     </div>
   </div>
 </nav>
+
+@if (statsService.stats(); as s) {
+  <div class="stats-bar bg-light border-bottom py-1">
+    <div class="container d-flex gap-4 text-muted small">
+      <span><strong>{{ s.totalVideos | number }}</strong> videos</span>
+      <span><strong>{{ s.runsToday }}</strong> runs today</span>
+      <span><strong>{{ s.videosDiscoveredToday }}</strong> discovered today</span>
+      <span><strong>{{ s.totalRatings }}</strong> rated</span>
+      @if (s.avgRating > 0) {
+        <span>avg ★ <strong>{{ s.avgRating }}</strong></span>
+      }
+    </div>
+  </div>
+}
 
 <main class="container py-4">
   <router-outlet />

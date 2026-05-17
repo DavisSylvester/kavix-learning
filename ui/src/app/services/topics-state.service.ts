@@ -48,8 +48,8 @@ export class TopicsStateService {
     this.loading.set(true);
     this.error.set(null);
     this.api.getTopics().subscribe({
-      next: (topics) => {
-        this.topics.set(topics);
+      next: (res) => {
+        this.topics.set(res.data);
         this.loading.set(false);
       },
       error: () => {

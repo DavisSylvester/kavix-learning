@@ -1,48 +1,25 @@
 import { Elysia, t } from 'elysia';
-import { eq, sql, desc } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../../repository/db.mts';
-import { topics, topicQueries, runVideos, runs } from '../../repository/schema.mts';
+import { topics } from '../../repository/schema.mts';
 import { runTopic } from '../../jobs/run-topic.mts';
 import { logger } from '../../config/logger.mts';
+import {
+  getAllTopics,
+  createTopic,
+  updateTopic,
+  deleteTopic,
+  addQuery,
+  updateQuery,
+  toggleQuery,
+  deleteQuery,
+} from './topics.service.mts';
 
 export const topicsRouter = new Elysia()
   .get(
     '/topics',
     async () => {
-      const allTopics = await db.select().from(topics).orderBy(topics.id);
-      const allQueries = await db.select().from(topicQueries).orderBy(topicQueries.priority);
-      const videoCounts = await db
-        .select({
-          topicId: runVideos.topicId,
-          count: sql<number>`count(distinct ${runVideos.videoId})`.as('count'),
-        })
-        .from(runVideos)
-        .groupBy(runVideos.topicId);
-      const countMap = new Map(videoCounts.map((r) => [r.topicId, r.count]));
-
-      // Last run per topic
-      const lastRuns = await db
-        .select({
-          topicId: runs.topicId,
-          status: runs.status,
-          finishedAt: runs.finishedAt,
-          startedAt: runs.startedAt,
-          discoveredCount: runs.discoveredCount,
-        })
-        .from(runs)
-        .orderBy(desc(runs.startedAt));
-      const lastRunMap = new Map(
-        lastRuns
-          .filter((r, i, arr) => arr.findIndex((x) => x.topicId === r.topicId) === i)
-          .map((r) => [r.topicId, r]),
-      );
-
-      return allTopics.map((topic) => ({
-        ...topic,
-        videoCount: countMap.get(topic.id) ?? 0,
-        lastRun: lastRunMap.get(topic.id) ?? null,
-        queries: allQueries.filter((q) => q.topicId === topic.id),
-      }));
+      return getAllTopics();
     },
     { detail: { summary: 'Get all topics with their queries and video counts' } },
   )
@@ -50,16 +27,7 @@ export const topicsRouter = new Elysia()
   .post(
     '/topics',
     async ({ body }) => {
-      const slug = body.name
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
-      const [topic] = await db
-        .insert(topics)
-        .values({ name: body.name.trim(), slug, isActive: 1 })
-        .returning();
-      return topic;
+      return createTopic(body.name);
     },
     {
       body: t.Object({ name: t.String({ minLength: 1 }) }),
@@ -69,7 +37,7 @@ export const topicsRouter = new Elysia()
 
   .post(
     '/topics/:id/search',
-    async ({ params }) => {
+    async ({ params, set }) => {
       logger.info({ topicId: params.id }, 'Search request received');
       const topic = await db
         .select()
@@ -78,7 +46,8 @@ export const topicsRouter = new Elysia()
         .then((rows) => rows[0]);
       if (!topic) {
         logger.warn({ topicId: params.id }, 'Topic not found');
-        return new Response('Topic not found', { status: 404 });
+        set.status = 404;
+        return { error: 'Topic not found' };
       }
       logger.info({ topicId: topic.id, topicName: topic.name }, 'Firing runTopic');
       runTopic(topic.id, topic.name).catch((err: unknown) => {
@@ -95,16 +64,7 @@ export const topicsRouter = new Elysia()
   .post(
     '/topics/:id/queries',
     async ({ params, body }) => {
-      const [query] = await db
-        .insert(topicQueries)
-        .values({
-          topicId: Number(params.id),
-          queryText: body.queryText,
-          priority: body.priority,
-          isActive: 1,
-        })
-        .returning();
-      return query;
+      return addQuery(Number(params.id), body.queryText, body.priority);
     },
     {
       params: t.Object({ id: t.String() }),
@@ -119,12 +79,7 @@ export const topicsRouter = new Elysia()
   .put(
     '/queries/:id',
     async ({ params, body }) => {
-      const [query] = await db
-        .update(topicQueries)
-        .set({ queryText: body.queryText, priority: body.priority })
-        .where(eq(topicQueries.id, Number(params.id)))
-        .returning();
-      return query;
+      return updateQuery(Number(params.id), body.queryText, body.priority);
     },
     {
       params: t.Object({ id: t.String() }),
@@ -139,12 +94,7 @@ export const topicsRouter = new Elysia()
   .patch(
     '/queries/:id/toggle',
     async ({ params, body }) => {
-      const [query] = await db
-        .update(topicQueries)
-        .set({ isActive: body.isActive })
-        .where(eq(topicQueries.id, Number(params.id)))
-        .returning();
-      return query;
+      return toggleQuery(Number(params.id), body.isActive);
     },
     {
       params: t.Object({ id: t.String() }),
@@ -156,11 +106,55 @@ export const topicsRouter = new Elysia()
   .delete(
     '/queries/:id',
     async ({ params }) => {
-      await db.delete(topicQueries).where(eq(topicQueries.id, Number(params.id)));
+      await deleteQuery(Number(params.id));
       return { success: true };
     },
     {
       params: t.Object({ id: t.String() }),
       detail: { summary: 'Delete a query' },
+    },
+  )
+
+  .patch(
+    '/topics/:id',
+    async ({ params, body, set }) => {
+      if (body.name === undefined && body.isActive === undefined) {
+        set.status = 400;
+        return { error: 'At least one of name or isActive is required' };
+      }
+      const updates: { name?: string; isActive?: number } = {};
+      if (body.name !== undefined) updates.name = body.name;
+      if (body.isActive !== undefined) updates.isActive = body.isActive;
+      const updated = await updateTopic(Number(params.id), updates);
+      if (!updated) {
+        set.status = 404;
+        return { error: 'Topic not found' };
+      }
+      return updated;
+    },
+    {
+      params: t.Object({ id: t.String() }),
+      body: t.Object({
+        name: t.Optional(t.String({ minLength: 1 })),
+        isActive: t.Optional(t.Number({ minimum: 0, maximum: 1 })),
+      }),
+      detail: { summary: 'Update a topic name or active status' },
+    },
+  )
+
+  .delete(
+    '/topics/:id',
+    async ({ params, set }) => {
+      const topicId = Number(params.id);
+      const deleted = await deleteTopic(topicId);
+      if (!deleted) {
+        set.status = 404;
+        return { error: 'Topic not found' };
+      }
+      return { success: true, deletedId: topicId };
+    },
+    {
+      params: t.Object({ id: t.String() }),
+      detail: { summary: 'Delete a topic and all associated queries, runs, and ratings' },
     },
   );

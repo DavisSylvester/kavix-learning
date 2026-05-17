@@ -1,0 +1,68 @@
+@if (queueState.queue().length > 0) {
+  <div class="queue-panel" [class.queue-panel--compact]="compact()">
+    <div class="queue-header">
+      <span class="queue-title">Queue ({{ queueState.queue().length }})</span>
+      <div class="queue-header-actions">
+        <button class="btn btn-sm btn-outline-secondary" (click)="queueState.playAll()">
+          ▶ Play All
+        </button>
+        <button class="btn btn-sm btn-outline-danger" (click)="queueState.clearQueue()">
+          Clear
+        </button>
+      </div>
+    </div>
+    <div
+      cdkDropList
+      (cdkDropListDropped)="onDrop($event)"
+      class="queue-list"
+    >
+      @for (video of queueState.queue(); track video.videoId; let i = $index) {
+        <div
+          class="queue-item"
+          [class.queue-item--playing]="queueState.currentIndex() === i"
+          cdkDrag
+        >
+          <span cdkDragHandle class="queue-drag-handle" title="Drag to reorder">☰</span>
+          <div class="queue-item-reorder">
+            <button
+              class="btn btn-link p-0 reorder-btn"
+              (click)="queueState.moveUp(i)"
+              [disabled]="i === 0"
+              title="Move up"
+            >▲</button>
+            <button
+              class="btn btn-link p-0 reorder-btn"
+              (click)="queueState.moveDown(i)"
+              [disabled]="i === queueState.queue().length - 1"
+              title="Move down"
+            >▼</button>
+          </div>
+          @if (!compact()) {
+            @if (video.thumbnailUrl) {
+              <img [src]="video.thumbnailUrl" [alt]="video.title" class="queue-thumb" loading="lazy" />
+            } @else {
+              <div class="queue-thumb-placeholder"></div>
+            }
+          }
+          <div class="queue-item-info" (click)="queueState.playVideo(i)" title="Play this video">
+            <div class="queue-item-title" [title]="video.title">
+              @if (queueState.currentIndex() === i) {
+                <span class="now-playing-dot" title="Now playing">▶</span>
+              }
+              {{ video.title }}
+            </div>
+            @if (!compact()) {
+              <div class="queue-item-channel">{{ video.channelTitle ?? '' }}</div>
+            }
+          </div>
+          <button
+            class="btn btn-link queue-remove"
+            (click)="queueState.removeFromQueue(video.videoId)"
+            title="Remove from queue"
+            aria-label="Remove from queue"
+          >✕</button>
+        </div>
+      }
+    </div>
+  </div>
+}

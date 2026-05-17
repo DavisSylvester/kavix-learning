@@ -8,6 +8,7 @@ import { TopicsStateService } from '../../services/topics-state.service';
   standalone: true,
   imports: [FormsModule, DatePipe],
   templateUrl: './topics.component.html',
+  styleUrl: './topics.component.scss',
 })
 export class TopicsComponent implements OnInit {
   readonly state = inject(TopicsStateService);

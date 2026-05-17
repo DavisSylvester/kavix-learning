@@ -1,15 +1,27 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import type { Topic, TopicQuery, VideosResponse } from '../models';
+import type {
+  Topic,
+  TopicQuery,
+  TopicsResponse,
+  VideosResponse,
+  Run,
+  RunDetail,
+  RunsResponse,
+  RunVideosResponse,
+  Rating,
+  RatingsResponse,
+  Stats,
+} from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = '/api/v1';
+  private readonly base = '/v1';
 
-  getTopics(): Observable<Topic[]> {
-    return this.http.get<Topic[]>(`${this.base}/topics`);
+  getTopics(): Observable<TopicsResponse> {
+    return this.http.get<TopicsResponse>(`${this.base}/topics`);
   }
 
   createTopic(name: string): Observable<Omit<Topic, 'queries' | 'videoCount'>> {
@@ -49,13 +61,51 @@ export class ApiService {
     );
   }
 
-  getVideos(page = 1, pageSize = 50, date?: string, englishOnly = true): Observable<VideosResponse> {
+  getVideos(
+    page = 1,
+    pageSize = 50,
+    date?: string,
+    englishOnly = true,
+    isShort?: '0' | '1',
+    topicId?: number,
+  ): Observable<VideosResponse> {
     const params: Record<string, string> = {
       page: String(page),
       pageSize: String(pageSize),
       englishOnly: String(englishOnly),
     };
     if (date) params['date'] = date;
+    if (isShort !== undefined) params['isShort'] = isShort;
+    if (topicId !== undefined) params['topicId'] = String(topicId);
     return this.http.get<VideosResponse>(`${this.base}/videos`, { params });
+  }
+
+  public getRuns(params: { topicId?: number; status?: string; page?: number; pageSize?: number } = {}): Observable<RunsResponse> {
+    const query: Record<string, string> = {};
+    if (params.topicId !== undefined) query['topicId'] = String(params.topicId);
+    if (params.status) query['status'] = params.status;
+    if (params.page !== undefined) query['page'] = String(params.page);
+    if (params.pageSize !== undefined) query['pageSize'] = String(params.pageSize);
+    return this.http.get<RunsResponse>(`${this.base}/runs`, { params: query });
+  }
+
+  public getRun(id: string): Observable<RunDetail> {
+    return this.http.get<RunDetail>(`${this.base}/runs/${id}`);
+  }
+
+  public getRunVideos(runId: string): Observable<RunVideosResponse> {
+    return this.http.get<RunVideosResponse>(`${this.base}/runs/${runId}/videos`);
+  }
+
+  public submitRating(topicId: number, videoId: string, rating: number, feedback?: string): Observable<Rating> {
+    return this.http.post<Rating>(`${this.base}/ratings`, { topicId, videoId, rating, feedback });
+  }
+
+  public getVideoRatings(videoId: string): Observable<RatingsResponse> {
+    return this.http.get<RatingsResponse>(`${this.base}/videos/${encodeURIComponent(videoId)}/ratings`);
+  }
+
+  public getStats(): Observable<Stats> {
+    return this.http.get<Stats>(`${this.base}/stats`);
   }
 }
