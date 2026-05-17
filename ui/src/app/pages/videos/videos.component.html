@@ -297,13 +297,7 @@
           </div>
         </div>
         <div class="player-frame">
-          <iframe
-            [src]="getEmbedUrl(video.videoId)"
-            [title]="video.title"
-            frameborder="0"
-            allow="autoplay; fullscreen; picture-in-picture; web-share"
-            allowfullscreen
-          ></iframe>
+          <div id="yt-player"></div>
         </div>
         <div class="player-footer">
           <span class="text-muted small">{{ video.channelTitle }}</span>
