@@ -24,7 +24,7 @@ const videoClassificationSchema = z.object({
 
 type ClassifiedItem = z.infer<typeof videoClassificationSchema>["videos"][number];
 
-const BATCH_SIZE = 40;
+const BATCH_SIZE = 25;
 
 const CLASSIFICATION_PROMPT = `Categorize these YouTube videos using a PARENT > SUB-CATEGORY hierarchy.
 
@@ -49,8 +49,18 @@ Sub-categories:
 - Raspberry Pi & Hardware — Raspberry Pi, Arduino, embedded systems, SBCs, home lab, self-hosting
 - Data & Analytics — Data engineering, BI, data science, analytics, ETL, visualization
 
+### Woodworking (🪵)
+Sub-categories:
+- CNC — CNC routers, laser cutters, CNC projects, CAD/CAM, V-carving, Shapeoko, X-Carve
+- Hand Tools — Hand planes, chisels, hand saws, joinery by hand
+- Power Tools — Table saw, router, bandsaw, planer, jointer, drill press
+- Furniture — Tables, chairs, desks, shelves, cabinets, credenzas
+- Shop — Workshop setup, dust collection, jigs, organization, shop tours
+- Turning — Lathe, bowls, pens, spindle turning
+- General — Tips, techniques, wood selection, finishing, beginner guides
+
 ### Creative (🎨)
-Sub-categories: Woodworking, DIY, Art, Photography, Music, Gardening
+Sub-categories: DIY, Art, Photography, Music, Gardening
 
 ### Gaming (🎮)
 Sub-categories: Reviews, Walkthroughs, Esports, Game Dev, Commentary
@@ -127,7 +137,15 @@ Respond with ONLY a JSON object, no markdown, no explanation:
   }
 
   const jsonStr = extractJson(textBlock.text);
-  const parsed = videoClassificationSchema.parse(JSON.parse(jsonStr));
+  let parsed: z.infer<typeof videoClassificationSchema>;
+  try {
+    parsed = videoClassificationSchema.parse(JSON.parse(jsonStr));
+  } catch {
+    // Attempt to fix truncated JSON by closing open arrays/objects
+    const fixed = jsonStr.replace(/,?\s*$/, "") + "]}";
+    parsed = videoClassificationSchema.parse(JSON.parse(fixed));
+    logger.warn(`Repaired truncated JSON in batch response`);
+  }
   return parsed.videos;
 }
 
@@ -177,7 +195,7 @@ function groupByHierarchy(videos: CategorizedVideo[]): CategoryGroup[] {
   }
 
   // Technology always first, AI & LLMs sub-category first within it
-  const PRIORITY_ORDER = ["Technology"];
+  const PRIORITY_ORDER = ["Technology", "Woodworking"];
 
   return groups.sort((a, b) => {
     const aPriority = PRIORITY_ORDER.indexOf(a.name);
@@ -257,15 +275,23 @@ export async function classifyVideos(videos: Video[]): Promise<DigestResult> {
 
   const now = new Date();
   const cstNow = new Date(now.toLocaleString("en-US", { timeZone: "America/Chicago" }));
-  cstNow.setDate(cstNow.getDate() - 1);
+  const dayOfWeek = cstNow.getDay();
 
-  const dateLabel = cstNow.toLocaleDateString("en-US", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "America/Chicago",
-  });
+  const fmtOpts: Intl.DateTimeFormatOptions = { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "America/Chicago" };
+  let dateLabel: string;
+
+  if (dayOfWeek === 1) {
+    const saturday = new Date(cstNow);
+    saturday.setDate(saturday.getDate() - 2);
+    const sunday = new Date(cstNow);
+    sunday.setDate(sunday.getDate() - 1);
+    const satLabel = saturday.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+    const sunLabel = sunday.toLocaleDateString("en-US", fmtOpts);
+    dateLabel = `Weekend: ${satLabel} \u2014 ${sunLabel}`;
+  } else {
+    cstNow.setDate(cstNow.getDate() - 1);
+    dateLabel = cstNow.toLocaleDateString("en-US", fmtOpts);
+  }
 
   return {
     date: dateLabel,

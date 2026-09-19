@@ -49,6 +49,21 @@ export function getDb(): Database {
     )
   `);
 
+  // Watch queue for playlist creation
+  db.run(`
+    CREATE TABLE IF NOT EXISTS watch_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      videoId TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      channelTitle TEXT NOT NULL,
+      thumbnailUrl TEXT NOT NULL DEFAULT '',
+      duration TEXT NOT NULL DEFAULT '',
+      digestDate TEXT NOT NULL DEFAULT '',
+      sortOrder INTEGER NOT NULL DEFAULT 0,
+      addedAt TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
   logger.info("SQLite database initialized");
   return db;
 }
@@ -192,4 +207,73 @@ export function getRatingStats(): { totalRatings: number; uniqueChannels: number
     uniqueChannels: channels.count,
     uniqueCategories: categories.count,
   };
+}
+
+// ── Watch Queue ──
+
+export interface QueueItem {
+  id: number;
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  duration: string;
+  digestDate: string;
+  sortOrder: number;
+  addedAt: string;
+}
+
+export function addToQueue(videoId: string, title: string, channelTitle: string, thumbnailUrl: string, duration: string, digestDate: string): void {
+  const db = getDb();
+  const maxOrder = db.query("SELECT COALESCE(MAX(sortOrder), 0) as m FROM watch_queue").get() as { m: number };
+  db.run(
+    `INSERT INTO watch_queue (videoId, title, channelTitle, thumbnailUrl, duration, digestDate, sortOrder)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(videoId) DO NOTHING`,
+    [videoId, title, channelTitle, thumbnailUrl, duration, digestDate, maxOrder.m + 1],
+  );
+}
+
+export function removeFromQueue(videoId: string): void {
+  const db = getDb();
+  db.run("DELETE FROM watch_queue WHERE videoId = ?", [videoId]);
+}
+
+export function getQueue(): QueueItem[] {
+  const db = getDb();
+  return db.query("SELECT * FROM watch_queue ORDER BY sortOrder ASC").all() as QueueItem[];
+}
+
+export function getQueueVideoIds(): Set<string> {
+  const db = getDb();
+  const rows = db.query("SELECT videoId FROM watch_queue").all() as Array<{ videoId: string }>;
+  return new Set(rows.map((r) => r.videoId));
+}
+
+export function reorderQueue(videoIds: string[]): void {
+  const db = getDb();
+  const stmt = db.prepare("UPDATE watch_queue SET sortOrder = ? WHERE videoId = ?");
+  for (let i = 0; i < videoIds.length; i++) {
+    stmt.run(i + 1, videoIds[i]);
+  }
+}
+
+export function moveInQueue(videoId: string, direction: "up" | "down"): void {
+  const queue = getQueue();
+  const idx = queue.findIndex((q) => q.videoId === videoId);
+  if (idx === -1) return;
+
+  const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+  if (swapIdx < 0 || swapIdx >= queue.length) return;
+
+  const db = getDb();
+  const currentOrder = queue[idx]!.sortOrder;
+  const swapOrder = queue[swapIdx]!.sortOrder;
+  db.run("UPDATE watch_queue SET sortOrder = ? WHERE videoId = ?", [swapOrder, queue[idx]!.videoId]);
+  db.run("UPDATE watch_queue SET sortOrder = ? WHERE videoId = ?", [currentOrder, queue[swapIdx]!.videoId]);
+}
+
+export function clearQueue(): void {
+  const db = getDb();
+  db.run("DELETE FROM watch_queue");
 }

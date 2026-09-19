@@ -34,7 +34,7 @@ async function fetchChannelUploads(
   youtube: youtube_v3.Youtube,
   playlistId: string,
   channelTitle: string,
-  targetDate: string,
+  targetDates: string[],
 ): Promise<Video[]> {
   const videos: Video[] = [];
 
@@ -42,7 +42,7 @@ async function fetchChannelUploads(
     const res = await youtube.playlistItems.list({
       part: ["snippet", "contentDetails"],
       playlistId,
-      maxResults: 10,
+      maxResults: targetDates.length > 1 ? 20 : 10,
     });
 
     const videoIds: string[] = [];
@@ -54,11 +54,11 @@ async function fetchChannelUploads(
 
       if (!videoId || !publishedAt) continue;
 
-      // Check if the video was published on the target date (CST)
+      // Check if the video was published on any of the target dates (CST)
       const pubDate = new Date(publishedAt);
       const cstDate = pubDate.toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
 
-      if (cstDate !== targetDate) continue;
+      if (!targetDates.includes(cstDate)) continue;
 
       videoIds.push(videoId);
       if (item.snippet) {
@@ -116,13 +116,27 @@ export async function fetchYesterdaysVideos(
 ): Promise<Video[]> {
   const youtube = google.youtube({ version: "v3", auth });
 
-  // Calculate yesterday's date in CST
+  // Calculate target date(s) in CST
+  // On Monday, fetch Saturday + Sunday. Otherwise fetch yesterday only.
   const now = new Date();
   const cstNow = new Date(now.toLocaleString("en-US", { timeZone: "America/Chicago" }));
-  cstNow.setDate(cstNow.getDate() - 1);
-  const targetDate = cstNow.toISOString().split("T")[0]!;
+  const dayOfWeek = cstNow.getDay(); // 0=Sun, 1=Mon, ...
 
-  logger.info(`Fetching videos published on ${targetDate} (CST)`);
+  const targetDates: string[] = [];
+  if (dayOfWeek === 1) {
+    // Monday — fetch Saturday and Sunday
+    const saturday = new Date(cstNow);
+    saturday.setDate(saturday.getDate() - 2);
+    const sunday = new Date(cstNow);
+    sunday.setDate(sunday.getDate() - 1);
+    targetDates.push(saturday.toISOString().split("T")[0]!);
+    targetDates.push(sunday.toISOString().split("T")[0]!);
+    logger.info(`Monday — fetching weekend videos: ${targetDates.join(", ")} (CST)`);
+  } else {
+    cstNow.setDate(cstNow.getDate() - 1);
+    targetDates.push(cstNow.toISOString().split("T")[0]!);
+    logger.info(`Fetching videos published on ${targetDates[0]} (CST)`);
+  }
 
   const allVideos: Video[] = [];
   const batchSize = 10;
@@ -132,7 +146,7 @@ export async function fetchYesterdaysVideos(
 
     const batchResults = await Promise.all(
       batch.map((sub) =>
-        fetchChannelUploads(youtube, sub.uploadsPlaylistId, sub.channelTitle, targetDate),
+        fetchChannelUploads(youtube, sub.uploadsPlaylistId, sub.channelTitle, targetDates),
       ),
     );
 

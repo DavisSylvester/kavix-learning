@@ -1,0 +1,19 @@
+aws_region = "us-east-1"
+
+# Google OAuth 2.0
+google_client_id     = ""
+google_client_secret = ""
+google_redirect_uri  = "http://localhost:3456"
+google_refresh_token = ""
+
+# Telegram
+telegram_bot_token = ""
+telegram_chat_id   = ""
+
+# Anthropic
+anthropic_api_key = ""
+
+# Resend Email (optional)
+resend_api_key = ""
+email_from     = ""
+email_to       = ""

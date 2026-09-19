@@ -1,7 +1,8 @@
 import { createOAuth2Client } from "../auth/oauth.mjs";
 import { unsubscribeFromChannel } from "./unsubscribe.mjs";
 import { blockVideo, blockChannel, setCategoryOverride, getBlocked, getCategoryOverrides, unblock, markAsShort } from "../data/preferences.mjs";
-import { saveRating, getRecentRatings, getRatingStats, ensureDb, getAllRatings } from "../data/db.mjs";
+import { saveRating, getRecentRatings, getRatingStats, ensureDb, getAllRatings, addToQueue, removeFromQueue, getQueue, getQueueVideoIds, moveInQueue, clearQueue } from "../data/db.mjs";
+import { createYouTubePlaylist } from "../youtube/playlist.mjs";
 import { logger } from "../config/logger.mjs";
 import { env } from "../env.mjs";
 
@@ -17,9 +18,13 @@ const CATEGORY_HIERARCHY: Record<string, { emoji: string; subs: string[] }> = {
     emoji: "🏈",
     subs: ["Football", "Basketball", "Baseball", "Soccer", "MMA/Boxing", "Golf", "Tennis", "Olympics", "Sports News", "Fantasy Sports"],
   },
+  "Woodworking": {
+    emoji: "🪵",
+    subs: ["CNC", "Hand Tools", "Power Tools", "Furniture", "Shop", "Turning", "General"],
+  },
   "Creative": {
     emoji: "🎨",
-    subs: ["Woodworking", "DIY", "Art", "Photography", "Music", "Gardening"],
+    subs: ["DIY", "Art", "Photography", "Music", "Gardening"],
   },
   "Gaming": {
     emoji: "🎮",
@@ -427,7 +432,227 @@ function handleRatingStats(): Response {
   `);
 }
 
-async function handleServeDigest(): Promise<Response> {
+function handleQueueAdd(url: URL): Response {
+  const videoId = url.searchParams.get("videoId");
+  const title = decodeURIComponent(url.searchParams.get("title") ?? "");
+  const channelTitle = decodeURIComponent(url.searchParams.get("channelTitle") ?? "");
+  const thumbnailUrl = decodeURIComponent(url.searchParams.get("thumbnailUrl") ?? "");
+  const duration = decodeURIComponent(url.searchParams.get("duration") ?? "");
+  const digestDate = url.searchParams.get("digestDate") ?? "";
+
+  if (!videoId) return new Response("Missing videoId", { status: 400 });
+
+  addToQueue(videoId, title, channelTitle, thumbnailUrl, duration, digestDate);
+
+  // Redirect back to digest
+  return new Response(null, {
+    status: 302,
+    headers: { "Location": `/digest#v-${videoId}` },
+  });
+}
+
+function handleQueueRemove(url: URL): Response {
+  const videoId = url.searchParams.get("videoId");
+  if (!videoId) return new Response("Missing videoId", { status: 400 });
+  removeFromQueue(videoId);
+  return new Response(null, { status: 302, headers: { "Location": "/queue" } });
+}
+
+function handleQueueMove(url: URL): Response {
+  const videoId = url.searchParams.get("videoId");
+  const direction = url.searchParams.get("direction") as "up" | "down";
+  if (!videoId || !direction) return new Response("Missing params", { status: 400 });
+  moveInQueue(videoId, direction);
+  return new Response(null, { status: 302, headers: { "Location": "/queue" } });
+}
+
+function handleQueuePage(): Response {
+  const queue = getQueue();
+
+  const queueRows = queue.length > 0
+    ? queue.map((item, idx) => `
+        <div class="queue-item">
+          <div class="queue-order">${idx + 1}</div>
+          <div class="queue-thumb">
+            <img src="${escapeHtml(item.thumbnailUrl)}" alt="" />
+            <span class="queue-duration">${escapeHtml(item.duration)}</span>
+          </div>
+          <div class="queue-info">
+            <a href="https://youtube.com/watch?v=${escapeHtml(item.videoId)}" class="queue-title" target="_blank">${escapeHtml(item.title)}</a>
+            <div class="queue-channel">${escapeHtml(item.channelTitle)}</div>
+          </div>
+          <div class="queue-actions">
+            <a href="/queue/move?videoId=${escapeHtml(item.videoId)}&direction=up" class="q-btn" title="Move up">▲</a>
+            <a href="/queue/move?videoId=${escapeHtml(item.videoId)}&direction=down" class="q-btn" title="Move down">▼</a>
+            <a href="/queue/remove?videoId=${escapeHtml(item.videoId)}" class="q-btn q-remove" title="Remove">✕</a>
+          </div>
+        </div>`).join("")
+    : '<div style="text-align:center;color:rgba(255,255,255,0.3);padding:40px;">No videos in queue. Add videos from the digest using the ➕ button.</div>';
+
+  const createBtn = queue.length > 0
+    ? `<div style="text-align:center;margin:20px 0;">
+        <a href="/queue/create-playlist" class="create-playlist-btn">▶ Create YouTube Playlist (${queue.length} videos)</a>
+        <a href="/queue/clear" class="clear-btn">Clear Queue</a>
+      </div>`
+    : "";
+
+  return new Response(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Watch Queue</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: #06090f;
+    color: #e8eaed;
+    min-height: 100vh;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: -1;
+    background:
+      radial-gradient(ellipse 700px 500px at 15% 5%, rgba(0, 200, 255, 0.12), transparent),
+      radial-gradient(ellipse 600px 400px at 85% 20%, rgba(0, 255, 135, 0.08), transparent);
+  }
+  .container { max-width: 700px; margin: 0 auto; padding: 32px 20px; }
+  h1 {
+    font-size: 24px; font-weight: 800; text-align: center; margin-bottom: 8px;
+    background: linear-gradient(135deg, #fff, #67e8f9, #22d3ee);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .subtitle { text-align: center; color: rgba(255,255,255,0.35); font-size: 13px; margin-bottom: 24px; }
+  .queue-panel {
+    background: rgba(255,255,255,0.035); backdrop-filter: blur(24px);
+    border: 1px solid rgba(255,255,255,0.07); border-radius: 20px;
+    padding: 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  .queue-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px; border-radius: 10px; margin-bottom: 6px;
+    background: rgba(255,255,255,0.02); border: 1px solid transparent;
+    transition: all 0.15s ease;
+  }
+  .queue-item:hover { background: rgba(255,255,255,0.05); border-color: rgba(34,211,238,0.15); }
+  .queue-order {
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #22d3ee;
+    background: rgba(34,211,238,0.1); border-radius: 8px; flex-shrink: 0;
+  }
+  .queue-thumb {
+    position: relative; width: 100px; height: 56px; border-radius: 8px;
+    overflow: hidden; flex-shrink: 0; background: rgba(255,255,255,0.05);
+  }
+  .queue-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .queue-duration {
+    position: absolute; bottom: 3px; right: 3px; background: rgba(0,0,0,0.75);
+    color: #fff; font-size: 10px; padding: 1px 4px; border-radius: 3px;
+  }
+  .queue-info { flex: 1; min-width: 0; }
+  .queue-title {
+    font-size: 13px; font-weight: 600; color: #f0f0f3; text-decoration: none;
+    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .queue-title:hover { color: #67e8f9; }
+  .queue-channel { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+  .queue-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .q-btn {
+    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; text-decoration: none; color: rgba(255,255,255,0.4);
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 6px; transition: all 0.15s ease;
+  }
+  .q-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+  .q-remove:hover { color: #ef4444; background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); }
+  .create-playlist-btn {
+    display: inline-block; padding: 14px 32px; border-radius: 12px;
+    font-size: 15px; font-weight: 700; text-decoration: none; color: #000;
+    background: linear-gradient(135deg, #22d3ee, #34d399);
+    box-shadow: 0 4px 20px rgba(34,211,238,0.25);
+    transition: all 0.2s ease;
+  }
+  .create-playlist-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(34,211,238,0.35); }
+  .clear-btn {
+    display: inline-block; margin-left: 12px; padding: 14px 24px; border-radius: 12px;
+    font-size: 13px; text-decoration: none; color: rgba(255,255,255,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: all 0.15s ease;
+  }
+  .clear-btn:hover { color: #ef4444; border-color: rgba(239,68,68,0.3); }
+  .nav-links { text-align: center; margin-top: 20px; }
+  .nav-links a { color: #22d3ee; text-decoration: none; font-size: 13px; }
+  .nav-links a:hover { color: #67e8f9; }
+</style>
+</head><body>
+<div class="container">
+  <h1>Watch Queue</h1>
+  <div class="subtitle">${queue.length} video${queue.length === 1 ? "" : "s"} queued</div>
+  ${createBtn}
+  <div class="queue-panel">
+    ${queueRows}
+  </div>
+  ${queue.length > 0 ? createBtn : ""}
+  <div class="nav-links"><a href="/digest">&larr; Back to Digest</a></div>
+</div>
+</body></html>`, { headers: { "Content-Type": "text/html" } });
+}
+
+async function handleCreatePlaylist(): Promise<Response> {
+  const queue = getQueue();
+  if (queue.length === 0) {
+    return new Response("Queue is empty", { status: 400 });
+  }
+
+  try {
+    const auth = createOAuth2Client();
+    // Use the digest date from the first queued video
+    const digestDate = queue[0]?.digestDate || new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    const title = `${digestDate}-playlist`;
+    const description = `${queue.length} videos from YouTube Daily Digest. Auto-generated.`;
+
+    const videoIds = queue.map((q) => q.videoId);
+    const playlistUrl = await createYouTubePlaylist(auth, title, description, videoIds);
+
+    // Clear queue after successful creation
+    clearQueue();
+
+    // Notify via Telegram
+    const TELEGRAM_API = `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}`;
+    await fetch(`${TELEGRAM_API}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: env.TELEGRAM_CHAT_ID,
+        text: `▶️ <b>Playlist Created</b>\n${queue.length} videos\n<a href="${playlistUrl}">${title}</a>`,
+        parse_mode: "HTML",
+      }),
+    }).catch(() => {});
+
+    return pageShell("Playlist Created", `
+      <h2 class="success">▶ Playlist Created!</h2>
+      <p class="subtitle"><strong>${escapeHtml(title)}</strong></p>
+      <p style="color:#aaa;">${queue.length} videos added in your chosen order.</p>
+      <p style="margin-top:16px;">
+        <a href="${escapeHtml(playlistUrl)}" class="btn btn-primary" target="_blank" style="background:linear-gradient(135deg,#22d3ee,#34d399);color:#000;font-weight:700;">Open on YouTube</a>
+      </p>
+      <p style="margin-top:12px;"><a href="/digest" style="color:#22d3ee;text-decoration:none;font-size:13px;">&larr; Back to Digest</a></p>
+    `);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error(`Playlist creation failed: ${message}`);
+    return pageShell("Error", `
+      <h2 style="color:#ef4444;">Playlist Creation Failed</h2>
+      <p class="subtitle">${escapeHtml(message)}</p>
+      <p><a href="/queue" class="btn btn-primary btn-sm">Back to Queue</a></p>
+    `);
+  }
+}
+
+function handleQueueClear(): Response {
+  clearQueue();
+  return new Response(null, { status: 302, headers: { "Location": "/queue" } });
+}
+
+async function handleServeDigest(url: URL): Promise<Response> {
   const { readdir } = await import("node:fs/promises");
   try {
     const files = await readdir("reports");
@@ -435,9 +660,104 @@ async function handleServeDigest(): Promise<Response> {
     if (htmlFiles.length === 0) {
       return new Response("No digest reports found. Run the pipeline first.", { status: 404 });
     }
-    const latest = `reports/${htmlFiles[0]}`;
-    const file = Bun.file(latest);
+
+    // Extract available dates from filenames (digest-YYYY-MM-DD.html)
+    const dates = htmlFiles.map((f) => f.replace("digest-", "").replace(".html", ""));
+    const requestedDate = url.searchParams.get("date");
+    const selectedDate = requestedDate && dates.includes(requestedDate) ? requestedDate : dates[0]!;
+    const selectedFile = `reports/digest-${selectedDate}.html`;
+
+    const file = Bun.file(selectedFile);
+    if (!(await file.exists())) {
+      return new Response("Digest not found for this date.", { status: 404 });
+    }
     let html = await file.text();
+
+    // Build date navigation bar
+    const currentIdx = dates.indexOf(selectedDate);
+    const prevDate = currentIdx < dates.length - 1 ? dates[currentIdx + 1] : null;
+    const nextDate = currentIdx > 0 ? dates[currentIdx - 1] : null;
+
+    const dateChips = dates.slice(0, 14).map((d) => {
+      const label = new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const isActive = d === selectedDate;
+      return `<a href="/digest?date=${d}" class="date-chip${isActive ? " active" : ""}">${label}</a>`;
+    }).join("");
+
+    const prevBtn = prevDate
+      ? `<a href="/digest?date=${prevDate}" class="nav-arrow" title="Older">&#8592;</a>`
+      : `<span class="nav-arrow disabled">&#8592;</span>`;
+    const nextBtn = nextDate
+      ? `<a href="/digest?date=${nextDate}" class="nav-arrow" title="Newer">&#8594;</a>`
+      : `<span class="nav-arrow disabled">&#8594;</span>`;
+
+    const dateNav = `
+      <div class="date-nav">
+        ${prevBtn}
+        <div class="date-chips">${dateChips}</div>
+        ${nextBtn}
+      </div>
+      <style>
+        .date-nav {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          justify-content: center;
+          margin-bottom: 24px;
+          padding: 12px 16px;
+          background: rgba(255,255,255,0.03);
+          backdrop-filter: blur(16px);
+          border: 1px solid rgba(255,255,255,0.06);
+          border-radius: 14px;
+        }
+        .date-chips {
+          display: flex;
+          gap: 6px;
+          overflow-x: auto;
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+        }
+        .date-chips::-webkit-scrollbar { display: none; }
+        .date-chip {
+          padding: 6px 14px;
+          border-radius: 8px;
+          font-size: 12px;
+          font-weight: 500;
+          color: rgba(255,255,255,0.4);
+          text-decoration: none;
+          white-space: nowrap;
+          background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.06);
+          transition: all 0.15s ease;
+        }
+        .date-chip:hover {
+          color: rgba(255,255,255,0.8);
+          background: rgba(255,255,255,0.06);
+          border-color: rgba(34,211,238,0.2);
+        }
+        .date-chip.active {
+          color: #fff;
+          background: rgba(34,211,238,0.15);
+          border-color: rgba(34,211,238,0.4);
+          box-shadow: 0 2px 12px rgba(34,211,238,0.1);
+        }
+        .nav-arrow {
+          font-size: 18px;
+          color: rgba(255,255,255,0.5);
+          text-decoration: none;
+          padding: 4px 8px;
+          border-radius: 8px;
+          transition: all 0.15s ease;
+        }
+        .nav-arrow:hover { color: #22d3ee; background: rgba(34,211,238,0.1); }
+        .nav-arrow.disabled { color: rgba(255,255,255,0.1); pointer-events: none; }
+      </style>`;
+
+    // Inject date nav after the header
+    html = html.replace(
+      '</div>\n\n    <div class="',
+      `</div>\n\n    ${dateNav}\n\n    <div class="`,
+    );
 
     // Inject rating badges and highlight rated video cards
     const ratings = getAllRatings();
@@ -474,6 +794,15 @@ async function handleServeDigest(): Promise<Response> {
       );
     }
 
+    // Mark queued videos — change ➕ button to ✅
+    const queuedIds = getQueueVideoIds();
+    for (const videoId of queuedIds) {
+      html = html.replace(
+        new RegExp(`(id="v-${videoId}"[\\s\\S]*?class="rate-btn rate-queue")( title="Add to Watch Queue">)➕`),
+        `$1 queued$2✅`,
+      );
+    }
+
     return new Response(html, { headers: { "Content-Type": "text/html" } });
   } catch {
     return new Response("Failed to read digest", { status: 500 });
@@ -491,13 +820,19 @@ export async function startApiServer(): Promise<void> {
       switch (url.pathname) {
         case "/rate": return handleRate(url);
         case "/stats": return handleRatingStats();
+        case "/queue": return handleQueuePage();
+        case "/queue/add": return handleQueueAdd(url);
+        case "/queue/remove": return handleQueueRemove(url);
+        case "/queue/move": return handleQueueMove(url);
+        case "/queue/create-playlist": return handleCreatePlaylist();
+        case "/queue/clear": return handleQueueClear();
         case "/unsubscribe": return handleUnsubscribe(url);
         case "/recategorize": return handleRecategorize(url);
         case "/block": return handleBlock(url);
         case "/manage": return handleManage(url);
         case "/unblock": return handleUnblock(url);
         case "/health": return new Response("ok");
-        case "/digest": return handleServeDigest();
+        case "/digest": return handleServeDigest(url);
         default: return new Response("Not found", { status: 404 });
       }
     },

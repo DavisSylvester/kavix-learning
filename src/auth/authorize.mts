@@ -9,7 +9,7 @@ import { google } from "googleapis";
 
 const clientId = Bun.env["GOOGLE_CLIENT_ID"];
 const clientSecret = Bun.env["GOOGLE_CLIENT_SECRET"];
-const redirectUri = "http://localhost:3456";
+const redirectUri = Bun.env["GOOGLE_REDIRECT_URI"] ?? "http://localhost:3456";
 
 if (!clientId || !clientSecret) {
   console.error("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env");
@@ -38,8 +38,10 @@ if (process.platform === "win32") {
 }
 
 // Start local server to capture the callback
+const parsedUri = new URL(redirectUri);
+const callbackPort = parseInt(parsedUri.port || "80", 10);
 const server = Bun.serve({
-  port: 3456,
+  port: callbackPort,
   async fetch(req): Promise<Response> {
     const url = new URL(req.url);
     const code = url.searchParams.get("code");
@@ -72,4 +74,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`Listening on http://localhost:3456 for OAuth callback...\n`);
+console.log(`Listening on ${redirectUri} for OAuth callback...\n`);
