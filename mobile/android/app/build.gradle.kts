@@ -24,10 +24,17 @@ android {
         applicationId = "com.davisylvester.youtube_daily_digest"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // auth0_flutter requires API 26+.
+        minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Auth0 web auth: custom-scheme callback
+        // ytdigest://auth-mgmt-it.us.auth0.com/android/<applicationId>/callback
+        manifestPlaceholders += mapOf(
+            "auth0Domain" to "auth-mgmt-it.us.auth0.com",
+            "auth0Scheme" to "ytdigest",
+        )
     }
 
     buildTypes {

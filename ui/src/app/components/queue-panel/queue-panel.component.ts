@@ -1,11 +1,12 @@
 import { Component, inject, input } from '@angular/core';
 import { CdkDragDrop, CdkDrag, CdkDropList, CdkDragHandle } from '@angular/cdk/drag-drop';
+import { RouterLink } from '@angular/router';
 import { QueueStateService } from '../../services/queue-state.service';
 
 @Component({
   selector: 'app-queue-panel',
   standalone: true,
-  imports: [CdkDrag, CdkDropList, CdkDragHandle],
+  imports: [CdkDrag, CdkDropList, CdkDragHandle, RouterLink],
   templateUrl: './queue-panel.component.html',
   styleUrl: './queue-panel.component.scss',
 })

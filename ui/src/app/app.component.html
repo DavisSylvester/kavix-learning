@@ -1,32 +1,36 @@
 <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
   <div class="container">
     <span class="navbar-brand fw-bold">YouTube Daily Digest</span>
-    <div class="navbar-nav ms-auto">
-      <a class="nav-link px-3" routerLink="/topics" routerLinkActive="active">
-        Search Queries
-      </a>
-      <a class="nav-link px-3" routerLink="/videos" routerLinkActive="active">
-        Videos
-      </a>
-      <a class="nav-link px-3" routerLink="/runs" routerLinkActive="active">
-        Runs
-      </a>
-    </div>
+    @if (auth.isAuthenticated$ | async) {
+      <div class="navbar-nav ms-auto flex-row flex-wrap align-items-center" data-testid="main-nav">
+        <a class="nav-link px-3" routerLink="/topics" routerLinkActive="active">Search Queries</a>
+        <a class="nav-link px-3" routerLink="/videos" routerLinkActive="active">Videos</a>
+        <a class="nav-link px-3" routerLink="/digest" routerLinkActive="active">Digest</a>
+        <a class="nav-link px-3" routerLink="/runs" routerLinkActive="active">Runs</a>
+        <a class="nav-link px-3" routerLink="/subscriptions" routerLinkActive="active">Subscriptions</a>
+        <a class="nav-link px-3" routerLink="/manage" routerLinkActive="active">Manage</a>
+        <span class="px-2"><app-server-status /></span>
+        <app-user-menu />
+      </div>
+    }
   </div>
 </nav>
 
-@if (statsService.stats(); as s) {
-  <div class="stats-bar bg-light border-bottom py-1">
-    <div class="container d-flex gap-4 text-muted small">
-      <span><strong>{{ s.totalVideos | number }}</strong> videos</span>
-      <span><strong>{{ s.runsToday }}</strong> runs today</span>
-      <span><strong>{{ s.videosDiscoveredToday }}</strong> discovered today</span>
-      <span><strong>{{ s.totalRatings }}</strong> rated</span>
-      @if (s.avgRating > 0) {
-        <span>avg ★ <strong>{{ s.avgRating }}</strong></span>
-      }
+@if (auth.isAuthenticated$ | async) {
+  @if (statsService.stats(); as s) {
+    <div class="stats-bar bg-light border-bottom py-1">
+      <div class="container d-flex flex-wrap gap-4 text-muted small" data-testid="stats-bar">
+        <span><strong>{{ s.totalVideos | number }}</strong> videos</span>
+        <span><strong>{{ s.totalTopics }}</strong> topics</span>
+        <span><strong>{{ s.runsToday }}</strong> runs today</span>
+        <span><strong>{{ s.videosDiscoveredToday }}</strong> discovered today</span>
+        <span><strong>{{ s.totalRatings }}</strong> rated</span>
+        @if (s.avgRating > 0) {
+          <span>avg ★ <strong>{{ s.avgRating }}</strong></span>
+        }
+      </div>
     </div>
-  </div>
+  }
 }
 
 <main class="container py-4">

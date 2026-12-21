@@ -1,0 +1,68 @@
+import { Elysia, t } from 'elysia';
+import type { VideosService } from '../../services/videos.service.mjs';
+import type { RatingsService } from '../../services/ratings.service.mjs';
+import type { ITokenVerifier } from '../../interfaces/index.mjs';
+import { authPlugin } from '../auth.plugin.mjs';
+
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Elysia infers the route and macro types from the chain; they feed OpenAPI and handler typing and are not practical to spell out.
+export function videosRoutes(svc: VideosService, ratings: RatingsService, verifier: ITokenVerifier) {
+  return new Elysia({ detail: { tags: ['Videos'] } })
+    .use(authPlugin(verifier))
+    .get('/videos', ({ query }) => svc.list({
+      page: query.page ?? 1,
+      pageSize: query.pageSize ?? 50,
+      date: query.date ?? null,
+      englishOnly: query.englishOnly ?? true,
+      isShort: query.isShort === undefined ? null : query.isShort,
+      topicId: query.topicId ?? null,
+      source: query.source ?? null,
+      category: query.category ?? null,
+      publishedWithinDays: query.publishedWithinDays ?? null,
+    }), {
+      auth: true,
+      query: t.Object({
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 200 })),
+        date: t.Optional(t.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$' })),
+        englishOnly: t.Optional(t.Boolean()),
+        isShort: t.Optional(t.Boolean()),
+        topicId: t.Optional(t.String()),
+        source: t.Optional(t.Union([t.Literal('topic'), t.Literal('subscription')])),
+        category: t.Optional(t.String()),
+        publishedWithinDays: t.Optional(t.Integer({ minimum: 1, maximum: 3650 })),
+      }),
+      detail: { summary: 'Videos, newest first. Filters: first-seen date, language, Shorts, topic, source, category, max age. Blocked videos/channels are left out.' },
+    })
+    .get('/videos/categories', () => svc.categories(), { auth: true, detail: { summary: 'All categories the ranker has assigned' } })
+    .patch('/videos/:videoId/category', async ({ params, body, status }) =>
+      (await svc.setCategory(params.videoId, body.parentCategory, body.subCategory ?? null)) ? { success: true } : status(404, { error: 'Video not found' }), {
+      auth: true,
+      body: t.Object({ parentCategory: t.String({ minLength: 1, maxLength: 80 }), subCategory: t.Optional(t.Union([t.String({ maxLength: 80 }), t.Null()])) }),
+      detail: { summary: 'Recategorize a video' },
+    })
+    .patch('/videos/:videoId/short', async ({ params, body, status }) =>
+      (await svc.setShort(params.videoId, body.isShort)) ? { success: true } : status(404, { error: 'Video not found' }), {
+      auth: true,
+      body: t.Object({ isShort: t.Boolean() }),
+      detail: { summary: 'Mark a video as a Short or not' },
+    })
+    .delete('/videos/:videoId', async ({ params, status }) =>
+      (await svc.delete(params.videoId)) ? { success: true, deletedVideoId: params.videoId } : status(404, { error: 'Video not found' }), {
+      auth: true,
+      detail: { summary: 'Delete a video with its run entries, ratings and queue entries' },
+    })
+    .post('/ratings', async ({ body, user, status }) => {
+      const saved = await ratings.submit(body.videoId, body.rating, body.topicId ?? null, body.feedback ?? null, user.sub);
+      return saved ? status(201, saved) : status(404, { error: 'Video not found' });
+    }, {
+      auth: true,
+      body: t.Object({
+        videoId: t.String({ minLength: 1 }),
+        rating: t.Integer({ minimum: 1, maximum: 5 }),
+        topicId: t.Optional(t.Union([t.String(), t.Null()])),
+        feedback: t.Optional(t.String({ maxLength: 2000 })),
+      }),
+      detail: { summary: 'Rate a video (1-5). Also nudges the learned channel and category preferences.' },
+    })
+    .get('/videos/:videoId/ratings', ({ params }) => ratings.forVideo(params.videoId), { auth: true, detail: { summary: 'All ratings for a video' } });
+}

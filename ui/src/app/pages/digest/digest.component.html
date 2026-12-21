@@ -1,0 +1,55 @@
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+  <div>
+    <h2 class="mb-0 fs-5 fw-semibold">Latest digest</h2>
+    @if (digest()?.generatedAt; as at) {
+      <small class="text-muted">Generated {{ at | date: 'medium' }}</small>
+    }
+  </div>
+  <div class="d-flex gap-2 align-items-center">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Source">
+      @for (s of sources; track s.value) {
+        <button
+          type="button"
+          class="btn"
+          [class.btn-secondary]="source() === s.value"
+          [class.btn-outline-secondary]="source() !== s.value"
+          (click)="setSource(s.value)"
+        >{{ s.label }}</button>
+      }
+    </div>
+    <button class="btn btn-sm btn-outline-secondary" (click)="load()">Refresh</button>
+  </div>
+</div>
+
+@if (error(); as msg) {
+  <div class="alert alert-danger">{{ msg }}</div>
+}
+
+@if (loading()) {
+  <div class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></div>
+} @else if (digest(); as d) {
+  @if (d.sections.length === 0) {
+    <div class="alert alert-info">No digest yet. Run a search or the subscriptions run first.</div>
+  }
+  @for (section of d.sections; track section.category) {
+    <div class="card mb-3" data-testid="digest-section">
+      <div class="card-header">{{ section.category }} ({{ section.videos.length }})</div>
+      <ul class="list-group list-group-flush">
+        @for (v of section.videos; track v.videoId) {
+          <li class="list-group-item d-flex gap-3">
+            @if (v.thumbnailUrl) {
+              <img [src]="v.thumbnailUrl" [alt]="v.title" class="digest-thumb" loading="lazy" />
+            }
+            <div class="flex-grow-1">
+              <a [href]="v.url" target="_blank" rel="noopener noreferrer" class="fw-semibold">{{ v.title }}</a>
+              <div class="small text-muted">{{ v.channelTitle ?? '' }} &middot; {{ v.publishedAt | date: 'mediumDate' }}</div>
+              @if (v.summary) {
+                <div class="small">{{ v.summary }}</div>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+}

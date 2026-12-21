@@ -1,44 +1,25 @@
-import pino from 'pino';
+import winston from 'winston';
 import { getTraceId } from './trace.mts';
 
-const isDev = Bun.env['NODE_ENV'] !== 'production';
+const isDev: boolean = Bun.env['NODE_ENV'] !== 'production';
 
-const base = pino({
-  level: Bun.env['LOG_LEVEL'] ?? 'info',
-  ...(isDev && {
-    transport: {
-      target: 'pino-pretty',
-      options: {
-        colorize: true,
-        translateTime: 'SYS:standard',
-        ignore: 'pid,hostname',
-      },
-    },
-  }),
+const addTrace: winston.Logform.FormatWrap = winston.format((info: winston.Logform.TransformableInfo) => {
+  info['traceId'] = getTraceId();
+  return info;
 });
 
-type LogFn = {
-  (obj: object, msg?: string): void;
-  (msg: string): void;
-};
+const devFormat: winston.Logform.Format = winston.format.printf((info: winston.Logform.TransformableInfo) => {
+  const { level, message, timestamp, traceId, ...meta } = info;
+  const rest: string = Object.keys(meta).length > 0 ? ` ${JSON.stringify(meta)}` : '';
+  return `${String(timestamp)} ${level} [${String(traceId)}] ${String(message)}${rest}`;
+});
 
-/** Merge active traceId into every log call automatically. */
-function wrap(method: pino.LogFn): LogFn {
-  return (objOrMsg: object | string, msg?: string) => {
-    const traceId = getTraceId();
-    if (typeof objOrMsg === 'string') {
-      method.call(base, { traceId }, objOrMsg);
-    } else {
-      method.call(base, { traceId, ...objOrMsg }, msg);
-    }
-  };
-}
-
-export const logger = {
-  trace: wrap(base.trace.bind(base)),
-  debug: wrap(base.debug.bind(base)),
-  info:  wrap(base.info.bind(base)),
-  warn:  wrap(base.warn.bind(base)),
-  error: wrap(base.error.bind(base)),
-  fatal: wrap(base.fatal.bind(base)),
-};
+/** Shared Winston logger. Every entry carries the active request trace id. */
+export const logger: winston.Logger = winston.createLogger({
+  level: Bun.env['LOG_LEVEL'] ?? 'info',
+  silent: Bun.env['NODE_ENV'] === 'test' && Bun.env['LOG_LEVEL'] === undefined,
+  format: isDev
+    ? winston.format.combine(addTrace(), winston.format.timestamp(), winston.format.colorize(), devFormat)
+    : winston.format.combine(addTrace(), winston.format.timestamp(), winston.format.errors({ stack: true }), winston.format.json()),
+  transports: [new winston.transports.Console()],
+});

@@ -1,11 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { RunsStateService } from '../../services/runs-state.service';
 
 @Component({
   selector: 'app-runs',
   standalone: true,
-  imports: [CommonModule, DatePipe],
+  imports: [DatePipe, RouterLink],
   templateUrl: './runs.component.html',
   styleUrl: './runs.component.scss',
 })

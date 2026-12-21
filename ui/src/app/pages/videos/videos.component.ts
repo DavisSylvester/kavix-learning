@@ -1,7 +1,8 @@
-import { Component, OnInit, OnDestroy, inject, effect, NgZone } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, effect, NgZone, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { VideosStateService } from '../../services/videos-state.service';
+import { ActivatedRoute } from '@angular/router';
+import { PUBLISHED_WITHIN_PRESETS, VideosStateService } from '../../services/videos-state.service';
 import { QueueStateService } from '../../services/queue-state.service';
 import { QueuePanelComponent } from '../../components/queue-panel/queue-panel.component';
 
@@ -27,9 +28,13 @@ type YTWindow = Window & {
 })
 export class VideosComponent implements OnInit, OnDestroy {
 
-  readonly state = inject(VideosStateService);
-  readonly queueState = inject(QueueStateService);
-  private readonly ngZone = inject(NgZone);
+  readonly state: VideosStateService = inject(VideosStateService);
+  readonly queueState: QueueStateService = inject(QueueStateService);
+  private readonly ngZone: NgZone = inject(NgZone);
+  private readonly route: ActivatedRoute = inject(ActivatedRoute);
+
+  readonly withinPresets: readonly { label: string; value: string }[] = PUBLISHED_WITHIN_PRESETS;
+  readonly stars: readonly number[] = [1, 2, 3, 4, 5];
 
   private ytPlayer: YTPlayer | null = null;
   private ytApiReady = false;
@@ -58,8 +63,12 @@ export class VideosComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    const topicId: string | null = this.route.snapshot.queryParamMap.get('topicId');
+    this.state.topicFilter.set(topicId);
+    this.state.page.set(1);
     this.state.loadVideos();
     this.state.loadTopics();
+    this.state.loadCategories();
 
     const win = window as YTWindow;
     if (win.YT?.Player) {
@@ -81,6 +90,26 @@ export class VideosComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyPlayer();
+  }
+
+  readonly openMenuId = signal<string | null>(null);
+
+  toggleMenu(videoId: string): void {
+    this.openMenuId.update((id) => (id === videoId ? null : videoId));
+  }
+
+  /** Runs a row-menu action and closes the menu. */
+  act(action: () => void): void {
+    action();
+    this.openMenuId.set(null);
+  }
+
+  videoUrl(videoId: string): string {
+    return `https://www.youtube.com/watch?v=${videoId}`;
+  }
+
+  onWithinChange(value: string): void {
+    this.state.setPublishedWithin(value ? Number(value) : null);
   }
 
   closePlayer(): void {

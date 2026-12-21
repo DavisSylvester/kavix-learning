@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+ui
+mobile
+e2e
+infra
+data
+logs
+reports
+docs
+tests
+.git
+.claude
+.env
+.env.*
+src/__tests__
+**/cdk.out

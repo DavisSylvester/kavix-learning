@@ -1,21 +1,22 @@
 import { Injectable, inject, signal, computed, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiService } from './api.service';
-import type { Run, RunVideo } from '../models';
+import { describeHttpError } from './http-error';
+import type { IRun, IRunVideoDetail, IRunsResponse, IRunVideosResponse } from '../interfaces';
 
 @Injectable({ providedIn: 'root' })
 export class RunsStateService {
   private readonly api: ApiService = inject(ApiService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
 
-  readonly runs = signal<Run[]>([]);
+  readonly runs = signal<IRun[]>([]);
   readonly total = signal<number>(0);
   readonly page = signal<number>(1);
   readonly pageSize = signal<number>(20);
   readonly loading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
   readonly selectedRunId = signal<string | null>(null);
-  readonly selectedRunVideos = signal<RunVideo[]>([]);
+  readonly selectedRunVideos = signal<IRunVideoDetail[]>([]);
   readonly loadingVideos = signal<boolean>(false);
 
   readonly totalPages = computed<number>(() =>
@@ -29,13 +30,13 @@ export class RunsStateService {
       .getRuns({ page: this.page(), pageSize: this.pageSize() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
+        next: (res: IRunsResponse): void => {
           this.runs.set(res.data);
           this.total.set(res.count);
           this.loading.set(false);
         },
-        error: () => {
-          this.error.set('Failed to load runs. Is the API running?');
+        error: (err: unknown): void => {
+          this.error.set(describeHttpError(err, 'Failed to load runs.'));
           this.loading.set(false);
         },
       });
@@ -53,11 +54,11 @@ export class RunsStateService {
       .getRunVideos(runId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
+        next: (res: IRunVideosResponse): void => {
           this.selectedRunVideos.set(res.videos);
           this.loadingVideos.set(false);
         },
-        error: () => {
+        error: (): void => {
           this.selectedRunVideos.set([]);
           this.loadingVideos.set(false);
         },

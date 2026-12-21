@@ -18,6 +18,8 @@ dependencies:
   cached_network_image: ^3.4.1
   url_launcher: ^6.3.1
   intl: ^0.20.2
+  auth0_flutter: ^3.2.0
+  youtube_player_iframe: ^6.0.4
 
 dev_dependencies:
   flutter_test:
@@ -25,6 +27,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.4.15
   riverpod_generator: ^2.6.5
+  mocktail: ^1.0.5
+  http_mock_adapter: ^0.6.1
 
 flutter:
   uses-material-design: true

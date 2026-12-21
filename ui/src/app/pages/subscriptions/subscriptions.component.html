@@ -1,0 +1,67 @@
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h2 class="mb-0 fs-5 fw-semibold">YouTube subscriptions</h2>
+  <button class="btn btn-sm btn-outline-secondary" (click)="load()">Refresh</button>
+</div>
+
+@if (error(); as msg) {
+  <div class="alert alert-danger" role="alert" data-testid="subs-error">{{ msg }}</div>
+}
+@if (notice(); as msg) {
+  <div class="alert alert-info" role="status">{{ msg }}</div>
+}
+
+@if (loading()) {
+  <div class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></div>
+} @else if (status(); as s) {
+  <div class="card mb-3">
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div>
+        <span class="badge" [class.bg-success]="s.connected" [class.bg-secondary]="!s.connected" data-testid="subs-connected">
+          {{ s.connected ? 'Connected' : 'Not connected' }}
+        </span>
+        @if (s.connected && s.channelCount !== null) {
+          <span class="ms-2 text-muted">{{ s.channelCount }} subscribed channels</span>
+        }
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary" data-testid="connect-youtube" (click)="connect()">
+          {{ s.connected ? 'Reconnect YouTube' : 'Connect YouTube' }}
+        </button>
+        <button class="btn btn-sm btn-danger" data-testid="run-subscriptions" [disabled]="!s.connected || activeRun()?.status === 'running'" (click)="runNow()">
+          &#9654; Run now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  @if (activeRun(); as run) {
+    <div class="alert" [class.alert-info]="run.status === 'running'" [class.alert-danger]="run.status === 'failed'" [class.alert-success]="run.status === 'success'">
+      Run {{ run.status }}
+      @if (run.status === 'running') {
+        <span class="spinner-border spinner-border-sm ms-2" role="status"></span>
+      } @else {
+        &middot; {{ run.discoveredCount }} found &middot;
+        <a routerLink="/videos">view videos</a>
+      }
+      @if (run.error) { &middot; {{ run.error }} }
+    </div>
+  }
+
+  <h3 class="fs-6 fw-semibold">Last run</h3>
+  @if (s.lastRun; as r) {
+    <div class="card">
+      <div class="card-body small">
+        <div>
+          <span class="badge" [class.bg-success]="r.status === 'success'" [class.bg-warning]="r.status === 'running'" [class.bg-danger]="r.status === 'failed'">{{ r.status }}</span>
+          started {{ r.startedAt | date: 'medium' }}
+        </div>
+        <div class="text-muted">{{ r.discoveredCount }} found &middot; {{ r.shortlistedCount }} shortlisted
+          @if (r.ranker) { &middot; ranked by {{ r.ranker }} }
+        </div>
+        @if (r.error) { <div class="text-danger">{{ r.error }}</div> }
+      </div>
+    </div>
+  } @else {
+    <p class="text-muted small">No subscription run yet.</p>
+  }
+}

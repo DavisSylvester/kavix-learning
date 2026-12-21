@@ -1,5 +1,5 @@
 {
-  "exclude": ["ui"],
+  "exclude": ["ui", "infra", "mobile", "node_modules"],
   "compilerOptions": {
     "lib": ["ESNext"],
     "target": "ESNext",

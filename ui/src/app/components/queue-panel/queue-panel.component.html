@@ -1,4 +1,4 @@
-@if (queueState.queue().length > 0) {
+@if (queueState.queue().length > 0 || queueState.error()) {
   <div class="queue-panel" [class.queue-panel--compact]="compact()">
     <div class="queue-header">
       <span class="queue-title">Queue ({{ queueState.queue().length }})</span>
@@ -6,17 +6,43 @@
         <button class="btn btn-sm btn-outline-secondary" (click)="queueState.playAll()">
           ▶ Play All
         </button>
+        <button
+          class="btn btn-sm btn-outline-secondary"
+          data-testid="create-playlist"
+          [disabled]="queueState.creatingPlaylist()"
+          (click)="queueState.createPlaylist()"
+          title="Create a YouTube playlist from this queue"
+        >
+          @if (queueState.creatingPlaylist()) {
+            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+          }
+          Create YouTube playlist
+        </button>
         <button class="btn btn-sm btn-outline-danger" (click)="queueState.clearQueue()">
           Clear
         </button>
       </div>
     </div>
+    @if (queueState.playlist(); as pl) {
+      <div class="queue-notice alert alert-info mb-0 py-1 px-2 small" data-testid="playlist-result">
+        Playlist created ({{ pl.added }} videos):
+        <a [href]="pl.url" target="_blank" rel="noopener noreferrer">{{ pl.url }}</a>
+      </div>
+    }
+    @if (queueState.error(); as err) {
+      <div class="queue-notice alert alert-danger mb-0 py-1 px-2 small" data-testid="queue-error">
+        {{ err }}
+        @if (err.toLowerCase().includes('connect')) {
+          <a routerLink="/subscriptions">Connect YouTube</a>
+        }
+      </div>
+    }
     <div
       cdkDropList
       (cdkDropListDropped)="onDrop($event)"
       class="queue-list"
     >
-      @for (video of queueState.queue(); track video.videoId; let i = $index) {
+      @for (video of queueState.queue(); track video.id; let i = $index) {
         <div
           class="queue-item"
           [class.queue-item--playing]="queueState.currentIndex() === i"

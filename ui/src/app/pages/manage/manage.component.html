@@ -1,0 +1,33 @@
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h2 class="mb-0 fs-5 fw-semibold">Manage blocked items</h2>
+  <button class="btn btn-sm btn-outline-secondary" (click)="load()">Refresh</button>
+</div>
+
+@if (error(); as msg) {
+  <div class="alert alert-danger">{{ msg }}</div>
+}
+
+@if (loading()) {
+  <div class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></div>
+} @else {
+  @for (section of [{ type: 'channel', label: 'Blocked channels' }, { type: 'video', label: 'Blocked videos' }]; track section.type) {
+    <div class="card mb-3" [attr.data-testid]="'blocked-' + section.type">
+      <div class="card-header">{{ section.label }} ({{ ofType(section.type === 'video' ? 'video' : 'channel').length }})</div>
+      @if (ofType(section.type === 'video' ? 'video' : 'channel').length === 0) {
+        <div class="card-body text-muted small">Nothing blocked.</div>
+      } @else {
+        <ul class="list-group list-group-flush">
+          @for (b of ofType(section.type === 'video' ? 'video' : 'channel'); track b.id) {
+            <li class="list-group-item d-flex align-items-center justify-content-between gap-3">
+              <div class="overflow-hidden">
+                <div class="fw-semibold text-truncate">{{ b.title ?? b.id }}</div>
+                <div class="small text-muted">{{ b.id }} &middot; blocked {{ b.createdAt | date: 'mediumDate' }}</div>
+              </div>
+              <button class="btn btn-sm btn-outline-secondary" data-testid="unblock" (click)="unblock(b)">Unblock</button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+}

@@ -1,28 +1,135 @@
 import { describe, it, expect, beforeEach } from 'bun:test';
+import { Injector, runInInjectionContext } from '@angular/core';
+import { Observable, of, throwError } from 'rxjs';
+import { ApiService } from './api.service';
 import { QueueStateService } from './queue-state.service';
-import type { Video } from '../models';
+import type { IQueueItem, IQueueable } from '../interfaces';
 
-function makeVideo(videoId: string): Video {
+function makeVideo(videoId: string): IQueueable {
   return {
     videoId,
     title: `Video ${videoId}`,
-    channelId: null,
     channelTitle: `Channel ${videoId}`,
-    publishedAt: '2024-01-01T00:00:00Z',
-    url: `https://youtube.com/watch?v=${videoId}`,
-    description: null,
     thumbnailUrl: null,
-    firstSeenAt: '2024-01-01T00:00:00Z',
-    isShort: 0,
-    defaultLanguage: 'en',
   };
+}
+
+/** In-memory stand-in for the /v1/queue endpoints. */
+class FakeApi {
+  items: IQueueItem[] = [];
+  calls: string[] = [];
+  failReorder = false;
+
+  getQueue(): Observable<IQueueItem[]> {
+    this.calls.push('get');
+    return of([...this.items]);
+  }
+
+  addToQueue(videoId: string): Observable<IQueueItem> {
+    this.calls.push(`add:${videoId}`);
+    const item: IQueueItem = {
+      id: `id-${videoId}`,
+      userId: 'u1',
+      videoId,
+      title: `Video ${videoId}`,
+      channelTitle: null,
+      thumbnailUrl: null,
+      position: this.items.length,
+      addedAt: '2024-01-01T00:00:00Z',
+    };
+    this.items.push(item);
+    return of(item);
+  }
+
+  removeFromQueue(videoId: string): Observable<{ success: boolean }> {
+    this.calls.push(`remove:${videoId}`);
+    this.items = this.items.filter((i) => i.videoId !== videoId);
+    return of({ success: true });
+  }
+
+  reorderQueue(videoIds: string[]): Observable<IQueueItem[]> {
+    this.calls.push(`reorder:${videoIds.join(',')}`);
+    if (this.failReorder) return throwError(() => new Error('boom'));
+    this.items = videoIds
+      .map((id) => this.items.find((i) => i.videoId === id))
+      .filter((i): i is IQueueItem => i !== undefined);
+    return of([...this.items]);
+  }
+
+  clearQueue(): Observable<{ removed: number }> {
+    this.calls.push('clear');
+    const removed: number = this.items.length;
+    this.items = [];
+    return of({ removed });
+  }
+
+  createPlaylist(): Observable<{ playlistId: string; url: string; added: number }> {
+    this.calls.push('playlist');
+    return of({ playlistId: 'PL1', url: 'https://www.youtube.com/playlist?list=PL1', added: this.items.length });
+  }
 }
 
 describe('QueueStateService', () => {
   let svc: QueueStateService;
+  let api: FakeApi;
 
   beforeEach(() => {
-    svc = new QueueStateService();
+    api = new FakeApi();
+    const injector: Injector = Injector.create({
+      providers: [{ provide: ApiService, useValue: api }],
+    });
+    svc = runInInjectionContext(injector, () => new QueueStateService());
+  });
+
+  it('load replaces the queue with the server copy', () => {
+    api.addToQueue('A');
+    api.addToQueue('B');
+    svc.load();
+    expect(svc.queue().map((v) => v.videoId)).toEqual(['A', 'B']);
+  });
+
+  it('addToQueue posts to the server and appends the returned item', () => {
+    svc.addToQueue(makeVideo('A'));
+    expect(api.calls).toContain('add:A');
+    expect(svc.queue()[0].id).toBe('id-A');
+  });
+
+  it('reorder persists the new order via PUT /queue/order', () => {
+    svc.addManyToQueue([makeVideo('A'), makeVideo('B'), makeVideo('C')]);
+    svc.reorder(2, 0);
+    expect(api.calls.at(-1)).toBe('reorder:C,A,B');
+  });
+
+  it('a failed reorder surfaces an error and reloads the server order', () => {
+    svc.addManyToQueue([makeVideo('A'), makeVideo('B')]);
+    api.failReorder = true;
+    svc.moveDown(0);
+    expect(svc.error()).not.toBeNull();
+    expect(svc.queue().map((v) => v.videoId)).toEqual(['A', 'B']);
+  });
+
+  it('removeFromQueue and clearQueue call the server', () => {
+    svc.addManyToQueue([makeVideo('A'), makeVideo('B')]);
+    svc.removeFromQueue('A');
+    expect(api.calls).toContain('remove:A');
+    svc.clearQueue();
+    expect(api.calls).toContain('clear');
+    expect(api.items).toHaveLength(0);
+  });
+
+  it('createPlaylist stores the playlist link', () => {
+    svc.addToQueue(makeVideo('A'));
+    svc.createPlaylist();
+    expect(svc.playlist()?.url).toContain('PL1');
+    expect(svc.creatingPlaylist()).toBe(false);
+  });
+
+  it('forgetVideo drops a deleted video locally without a server call', () => {
+    svc.addManyToQueue([makeVideo('A'), makeVideo('B')]);
+    const before: number = api.calls.length;
+    svc.forgetVideo('A');
+    expect(svc.queue().map((v) => v.videoId)).toEqual(['B']);
+    expect(api.calls.length).toBe(before);
   });
 
   it('starts with an empty queue and no current video', () => {

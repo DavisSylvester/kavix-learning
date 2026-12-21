@@ -1,0 +1,64 @@
+# Memory: youtube-daily-digest
+
+Durable facts and decisions. Dates are absolute; times are US Central.
+
+## Decisions (with reasons)
+
+- **2026-12-20: merge `../yt-sub-digest` into this repo.** One API, one database, one web app, one mobile app. Subscription
+  features (YouTube OAuth, subscriptions run, playlist, unsubscribe, Telegram) now live here; plan in
+  `docs/merge-yt-sub-digest-plan.md`.
+- **2026-12-20: ranking = local AI server first, Claude only when the local server can't be reached** (user's rule).
+  The local server is an OpenAI-compatible llama.cpp `llama-server` at `http://192.168.128.230:11434`, **not Ollama**
+  (`/v1/models`, `/v1/chat/completions` with `json_schema`). A reachable server that answers badly is retried once and
+  does **not** trigger the fallback; only network error, timeout, 404 or 5xx does. Claude model `claude-opus-5-5` with
+  server-side refusal fallbacks.
+- **2026-12-20: SQLite/Drizzle replaced by MongoDB** (driver `mongodb@^7`, tests `mongodb-memory-server@^11`; never
+  downgrade). Local Mongo runs in Docker on `127.0.0.1:27027` (not 27017, which another project uses).
+- **2026-12-21: Auth0 on tenant `auth-mgmt-it`** (account dsylvesterviii@gmail.com, with "viii"). SPA + Native, both
+  PKCE with no secret; API audience `https://api.youtube-digest.local`; email/password (sign-up disabled) + Google;
+  post-login Action `youtube-digest-allowlist` admits only the owner's emails and the two `@example.test` test users.
+  Inventory (client ids, grants, connection ids) is in the Auth0 vault `tenant-auth-mgmt-it.md`.
+- **2026-12-21: topic `maxAgeDays`.** A search's `publishedAfter` = max(last success, now − maxAgeDays), and results are
+  post-filtered by age too. The "Aluminum extrusions projects" e2e proves nothing older than 365 days comes back.
+- **2026-12-21: AWS deploy** (user's choices): name prefix `youtube-digest` (names `youtube-digest-<name>-prod`; changing it
+  replaces resources), account 318205107378 via profile `dsylvesteriii` (signed in as the account root, user accepted),
+  MongoDB = the BJJ Open Mat Atlas cluster with a separate database `youtube_digest`, public URL
+  `https://digest.dsylvester.ai`. ECS Fargate (not Lambda) because runs are async (202 then background work) and the
+  daily digest cron runs in-process; Lambda would freeze both.
+- **2026-12-21: UI size budgets raised** (initial 900 kB warn / 1.5 MB error; component style 4 kB / 8 kB). Trimming
+  Bootstrap to the used modules saved only ~45 kB and needs deprecated Sass `@import`, so it was reverted.
+
+## Constraints and traps
+
+- **AWS cannot reach the local AI server.** In the cloud every run falls back to Claude after a 3 s availability check,
+  so `ANTHROPIC_API_KEY` must be set in the secret or ranking fails.
+- **The cloud secret `youtube-digest-app-prod` holds a generated `RATING_LINK_SECRET`.** Read the secret and merge before
+  any `put-secret-value`, or signed rating links in sent digests stop verifying.
+- **A fresh stack must be deployed with `-c desiredCount=0` first.** Empty secrets make `/ready` fail and the ECS circuit
+  breaker rolls the deploy back.
+- **Atlas access list must allow `0.0.0.0/0`.** Fargate tasks get changing public IPs (no NAT, on purpose for cost).
+- **Auth0 CLI under the PowerShell tool writes its login to `<cwd>/.config/auth0/config.json`** (HOME is unset there), so
+  a login made in PowerShell is invisible to Git Bash and vice versa. That folder is in the repo dir and holds tokens;
+  it is git-ignored. Prefer the Git Bash `auth0` (reads `~/.config/auth0`).
+- **Auth0 dashboard moved Callback/Logout/Web Origin fields to a separate "URLs" tab** (`/applications/<id>/urls`).
+- **New Auth0 apps are auto-enabled on every connection in `auth-mgmt-it`.** Switch them off where not wanted.
+- **mongodb-memory-server can't spawn its downloaded `mongod` (Windows Smart App Control).** Tests use
+  `MONGOMS_SYSTEM_BINARY` from the git-ignored `.env.test.local`. KB entry: `testing/mongodb-memory-server-smart-app-control.md`.
+- **Root `bun test` must not pick up the UI's tests** — `bunfig.toml` sets `[test] root = "./src"`.
+- **The yt-sub-digest YouTube refresh token had expired** (`invalid_grant`); it was not imported. The owner must click
+  "Connect YouTube" once.
+- **Don't reuse other projects' credentials** unless the user says so. The BJJ Atlas URI was copied only because the user
+  asked for that cluster.
+
+## Verified state (2026-12-21)
+
+- Backend: eslint clean, `tsc` clean, `NODE_ENV=test bun test` 51 pass.
+- UI: `ng build` with no warnings, `bun test` 32 pass. Mobile: `flutter analyze` clean, `flutter test` 35 pass.
+- Local e2e (Playwright CLI): `pages-smoke` and `aluminum-extrusions` pass (48 videos, all within 365 days, ranked by the
+  local AI server).
+- Mobile: signed in on the Android emulator and on a USB Samsung SM-S166V; release APK pointed at the cloud installed on
+  the Samsung.
+- AWS: stack deployed; `https://digest.dsylvester.ai/health` and `/ready` return 200 (`db: ok`); `/v1` returns 401
+  without a token; `pages-smoke` passes against the cloud (`E2E_BASE_URL`).
+- **Not verified in the cloud:** a ranked search (no Anthropic key yet), Google OAuth connect (redirect URI not added yet),
+  the 05:00 daily digest cron.

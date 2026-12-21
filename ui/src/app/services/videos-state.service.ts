@@ -1,56 +1,70 @@
-import { Injectable, inject, signal, computed, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { ApiService } from './api.service';
 import { QueueStateService } from './queue-state.service';
-import type { Topic, Video } from '../models';
+import { describeHttpError } from './http-error';
+import type {
+  IVideoQuery,
+  IVideoWithRating,
+  IVideosResponse,
+  ITopicWithStats,
+  ITopicsResponse,
+  VideoSource,
+} from '../interfaces';
 
-function todayString(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+export type ShortsFilter = 'all' | 'shorts' | 'no-shorts';
 
-function normalizeVideo(v: Video): Video {
-  return {
-    ...v,
-    firstSeenAt: v.firstSeenAt.includes('T')
-      ? v.firstSeenAt
-      : v.firstSeenAt.replace(' ', 'T') + 'Z',
-  };
-}
+export const PUBLISHED_WITHIN_PRESETS: readonly { label: string; value: string }[] = [
+  { label: 'Any time', value: '' },
+  { label: 'Last 7 days', value: '7' },
+  { label: 'Last 30 days', value: '30' },
+  { label: 'Last 90 days', value: '90' },
+  { label: 'Last 365 days', value: '365' },
+] as const;
 
 @Injectable({ providedIn: 'root' })
 export class VideosStateService {
-  private readonly api = inject(ApiService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly queueState = inject(QueueStateService);
+  private readonly api: ApiService = inject(ApiService);
+  private readonly queueState: QueueStateService = inject(QueueStateService);
 
-  readonly videos = signal<Video[]>([]);
-  readonly total = signal(0);
-  readonly page = signal(1);
-  readonly pageSize = signal(50);
-  readonly loading = signal(false);
+  readonly videos = signal<IVideoWithRating[]>([]);
+  readonly total = signal<number>(0);
+  readonly page = signal<number>(1);
+  readonly pageSize = signal<number>(50);
+  readonly loading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
-  readonly searchTerm = signal('');
-  readonly selectedDate = signal(todayString());
-  readonly deleteTarget = signal<Video | null>(null);
-  readonly deleteReason = signal('');
-  readonly deleting = signal(false);
-  readonly ratingsByVideoId = signal<Map<string, number>>(new Map());
-  readonly submittingRating = signal(false);
-  readonly selectedVideo = signal<Video | null>(null);
+  readonly notice = signal<string | null>(null);
+  readonly searchTerm = signal<string>('');
+  readonly selectedVideo = signal<{ videoId: string; title: string; channelTitle: string | null } | null>(null);
+  readonly submittingRating = signal<boolean>(false);
 
-  // Filter signals
-  readonly shortsFilter = signal<'all' | 'shorts' | 'no-shorts'>('all');
-  readonly topicFilter = signal<number | null>(null);
-  readonly topics = signal<Topic[]>([]);
+  // Server-side filters
+  readonly selectedDate = signal<string>('');
+  readonly shortsFilter = signal<ShortsFilter>('all');
+  readonly topicFilter = signal<string | null>(null);
+  readonly sourceFilter = signal<VideoSource | null>(null);
+  readonly categoryFilter = signal<string | null>(null);
+  readonly englishOnly = signal<boolean>(true);
+  readonly publishedWithin = signal<number | null>(null);
+
+  readonly topics = signal<ITopicWithStats[]>([]);
+  readonly categories = signal<string[]>([]);
 
   // Checkbox selection
-  readonly selectedVideoIds = signal<Set<string>>(new Set());
-  readonly hasSelection = computed(() => this.selectedVideoIds().size > 0);
-  readonly selectionCount = computed(() => this.selectedVideoIds().size);
+  readonly selectedVideoIds = signal<ReadonlySet<string>>(new Set<string>());
+  readonly hasSelection = computed<boolean>(() => this.selectedVideoIds().size > 0);
+  readonly selectionCount = computed<number>(() => this.selectedVideoIds().size);
 
-  readonly filteredVideos = computed(() => {
-    const term = this.searchTerm().toLowerCase().trim();
-    const all = this.videos();
+  // Delete / block / category dialogs
+  readonly deleteTarget = signal<IVideoWithRating | null>(null);
+  readonly deleting = signal<boolean>(false);
+  readonly categoryTarget = signal<IVideoWithRating | null>(null);
+  readonly categoryChoice = signal<string>('');
+  readonly categoryNew = signal<string>('');
+  readonly categorySub = signal<string>('');
+
+  readonly filteredVideos = computed<IVideoWithRating[]>(() => {
+    const term: string = this.searchTerm().toLowerCase().trim();
+    const all: IVideoWithRating[] = this.videos();
     if (!term) return all;
     return all.filter(
       (v) =>
@@ -59,18 +73,35 @@ export class VideosStateService {
     );
   });
 
-  readonly selectedVideos = computed(() =>
+  readonly selectedVideos = computed<IVideoWithRating[]>(() =>
     this.filteredVideos().filter((v) => this.selectedVideoIds().has(v.videoId)),
   );
 
-  readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.total() / this.pageSize())),
-  );
-
-  readonly hasPagination = computed(() => this.total() > this.pageSize());
+  readonly totalPages = computed<number>(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
+  readonly hasPagination = computed<boolean>(() => this.total() > this.pageSize());
 
   todayString(): string {
-    return todayString();
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  private buildQuery(): IVideoQuery {
+    const q: IVideoQuery = {
+      page: this.page(),
+      pageSize: this.pageSize(),
+      englishOnly: this.englishOnly(),
+    };
+    if (this.selectedDate()) q.date = this.selectedDate();
+    if (this.shortsFilter() === 'shorts') q.isShort = true;
+    else if (this.shortsFilter() === 'no-shorts') q.isShort = false;
+    const topicId: string | null = this.topicFilter();
+    if (topicId) q.topicId = topicId;
+    const source: VideoSource | null = this.sourceFilter();
+    if (source) q.source = source;
+    const category: string | null = this.categoryFilter();
+    if (category) q.category = category;
+    const within: number | null = this.publishedWithin();
+    if (within !== null) q.publishedWithinDays = within;
+    return q;
   }
 
   loadVideos(): void {
@@ -78,39 +109,37 @@ export class VideosStateService {
     this.error.set(null);
     this.clearSelection();
 
-    const date = this.selectedDate();
-
-    let isShort: '0' | '1' | undefined;
-    if (this.shortsFilter() === 'shorts') isShort = '1';
-    else if (this.shortsFilter() === 'no-shorts') isShort = '0';
-
-    const topicId = this.topicFilter() ?? undefined;
-
-    this.api
-      .getVideos(this.page(), this.pageSize(), date || undefined, true, isShort, topicId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.videos.set(res.videos.map(normalizeVideo));
-          this.total.set(res.total);
-          this.loading.set(false);
-        },
-        error: (err: unknown) => {
-          console.error('[VideosStateService] loadVideos error:', err);
-          this.error.set('Failed to load videos. Is the API server running? (bun run dev:api)');
-          this.loading.set(false);
-        },
-      });
+    this.api.getVideos(this.buildQuery()).subscribe({
+      next: (res: IVideosResponse): void => {
+        this.videos.set(res.videos);
+        this.total.set(res.total);
+        this.loading.set(false);
+      },
+      error: (err: unknown): void => {
+        console.error('[VideosStateService] loadVideos error:', err);
+        this.error.set(describeHttpError(err, 'Failed to load videos.'));
+        this.loading.set(false);
+      },
+    });
   }
 
   loadTopics(): void {
-    this.api
-      .getTopics()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => this.topics.set(res.data),
-        error: (err: unknown) => console.error('[VideosStateService] loadTopics error:', err),
-      });
+    this.api.getTopics().subscribe({
+      next: (res: ITopicsResponse): void => this.topics.set(res.data),
+      error: (err: unknown): void => console.error('[VideosStateService] loadTopics error:', err),
+    });
+  }
+
+  loadCategories(): void {
+    this.api.getCategories().subscribe({
+      next: (cats: string[]): void => this.categories.set(cats),
+      error: (): void => this.categories.set([]),
+    });
+  }
+
+  private reloadFromFirstPage(): void {
+    this.page.set(1);
+    this.loadVideos();
   }
 
   setSearchTerm(term: string): void {
@@ -119,37 +148,52 @@ export class VideosStateService {
 
   onDateChange(date: string): void {
     this.selectedDate.set(date);
-    this.page.set(1);
-    this.loadVideos();
+    this.reloadFromFirstPage();
   }
 
   clearDate(): void {
-    this.selectedDate.set('');
-    this.page.set(1);
-    this.loadVideos();
+    this.onDateChange('');
   }
 
   goToToday(): void {
-    this.selectedDate.set(todayString());
-    this.page.set(1);
-    this.loadVideos();
+    this.onDateChange(this.todayString());
   }
 
-  setShortsFilter(value: 'all' | 'shorts' | 'no-shorts'): void {
+  setShortsFilter(value: ShortsFilter): void {
     this.shortsFilter.set(value);
-    this.page.set(1);
-    this.loadVideos();
+    this.reloadFromFirstPage();
   }
 
-  setTopicFilter(topicId: number | null): void {
-    this.topicFilter.set(topicId);
-    this.page.set(1);
-    this.loadVideos();
+  setTopicFilter(topicId: string | null): void {
+    this.topicFilter.set(topicId || null);
+    this.reloadFromFirstPage();
   }
 
+  setSourceFilter(source: VideoSource | null): void {
+    this.sourceFilter.set(source || null);
+    this.reloadFromFirstPage();
+  }
+
+  setCategoryFilter(category: string | null): void {
+    this.categoryFilter.set(category || null);
+    this.reloadFromFirstPage();
+  }
+
+  setEnglishOnly(value: boolean): void {
+    this.englishOnly.set(value);
+    this.reloadFromFirstPage();
+  }
+
+  setPublishedWithin(days: number | null): void {
+    const ok: boolean = days === null || (Number.isInteger(days) && days >= 1 && days <= 3650);
+    this.publishedWithin.set(ok ? days : null);
+    this.reloadFromFirstPage();
+  }
+
+  // ── Selection ──────────────────────────────────────────────────────────────
   toggleSelect(videoId: string): void {
     this.selectedVideoIds.update((set) => {
-      const next = new Set(set);
+      const next: Set<string> = new Set(set);
       if (next.has(videoId)) next.delete(videoId);
       else next.add(videoId);
       return next;
@@ -161,49 +205,47 @@ export class VideosStateService {
   }
 
   clearSelection(): void {
-    this.selectedVideoIds.set(new Set());
+    this.selectedVideoIds.set(new Set<string>());
   }
 
   isSelected(videoId: string): boolean {
     return this.selectedVideoIds().has(videoId);
   }
 
-  promptDelete(video: Video): void {
+  // ── Delete ─────────────────────────────────────────────────────────────────
+  promptDelete(video: IVideoWithRating): void {
     this.deleteTarget.set(video);
-    this.deleteReason.set('');
   }
 
   cancelDelete(): void {
     this.deleteTarget.set(null);
-    this.deleteReason.set('');
   }
 
   confirmDelete(): void {
-    const video = this.deleteTarget();
-    const reason = this.deleteReason().trim();
-    if (!video || !reason) return;
-
+    const video: IVideoWithRating | null = this.deleteTarget();
+    if (!video) return;
     this.deleting.set(true);
-    this.api
-      .deleteVideo(video.videoId, reason)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.videos.update((all) => all.filter((v) => v.videoId !== video.videoId));
-          this.total.update((n) => n - 1);
-          this.queueState.removeFromQueue(video.videoId);
-          this.deleteTarget.set(null);
-          this.deleteReason.set('');
-          this.deleting.set(false);
-        },
-        error: (err: unknown) => {
-          console.error('[VideosStateService] deleteVideo error:', err);
-          this.error.set('Failed to delete video.');
-          this.deleting.set(false);
-        },
-      });
+    this.api.deleteVideo(video.videoId).subscribe({
+      next: (): void => {
+        this.removeLocally(video.videoId);
+        this.queueState.forgetVideo(video.videoId);
+        this.deleteTarget.set(null);
+        this.deleting.set(false);
+      },
+      error: (err: unknown): void => {
+        this.notice.set(describeHttpError(err, 'Failed to delete the video.'));
+        this.deleting.set(false);
+      },
+    });
   }
 
+  private removeLocally(videoId: string): void {
+    const before: number = this.videos().length;
+    this.videos.update((all) => all.filter((v) => v.videoId !== videoId));
+    if (this.videos().length < before) this.total.update((n) => Math.max(0, n - 1));
+  }
+
+  // ── Paging ─────────────────────────────────────────────────────────────────
   prevPage(): void {
     if (this.page() > 1) {
       this.page.update((p) => p - 1);
@@ -218,35 +260,110 @@ export class VideosStateService {
     }
   }
 
-  setRating(videoId: string, topicId: number, rating: number): void {
+  // ── Ratings ────────────────────────────────────────────────────────────────
+  setRating(videoId: string, rating: number): void {
     if (this.submittingRating()) return;
     this.submittingRating.set(true);
-    this.api
-      .submitRating(topicId, videoId, rating)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (saved) => {
-          this.ratingsByVideoId.update((map) => {
-            const next = new Map(map);
-            next.set(videoId, saved.rating);
-            return next;
-          });
-          this.submittingRating.set(false);
-        },
-        error: (err: unknown) => {
-          console.error('[VideosStateService] setRating error:', err);
-          this.submittingRating.set(false);
-          this.error.set('Failed to save rating.');
-        },
-      });
+    this.api.submitRating(videoId, rating, this.topicFilter()).subscribe({
+      next: (saved): void => {
+        this.videos.update((all) =>
+          all.map((v) => (v.videoId === videoId ? { ...v, rating: saved.rating } : v)),
+        );
+        this.submittingRating.set(false);
+      },
+      error: (err: unknown): void => {
+        this.submittingRating.set(false);
+        this.notice.set(describeHttpError(err, 'Failed to save the rating.'));
+      },
+    });
   }
 
-  getRatingForVideo(videoId: string): number {
-    return this.ratingsByVideoId().get(videoId) ?? 0;
+  // ── Short flag ─────────────────────────────────────────────────────────────
+  toggleShort(video: IVideoWithRating): void {
+    const next: boolean = !video.isShort;
+    this.api.setShort(video.videoId, next).subscribe({
+      next: (): void => {
+        this.videos.update((all) =>
+          all.map((v) => (v.videoId === video.videoId ? { ...v, isShort: next } : v)),
+        );
+        const f: ShortsFilter = this.shortsFilter();
+        if ((f === 'shorts' && !next) || (f === 'no-shorts' && next)) this.removeLocally(video.videoId);
+      },
+      error: (err: unknown): void => this.notice.set(describeHttpError(err, 'Failed to update the Short flag.')),
+    });
   }
 
-  openPlayer(video: Video): void {
-    this.selectedVideo.set(video);
+  // ── Category ───────────────────────────────────────────────────────────────
+  promptCategory(video: IVideoWithRating): void {
+    this.categoryTarget.set(video);
+    this.categoryChoice.set(video.parentCategory ?? '');
+    this.categoryNew.set('');
+    this.categorySub.set(video.subCategory ?? '');
+    this.loadCategories();
+  }
+
+  cancelCategory(): void {
+    this.categoryTarget.set(null);
+  }
+
+  saveCategory(): void {
+    const video: IVideoWithRating | null = this.categoryTarget();
+    const parent: string = (this.categoryNew().trim() || this.categoryChoice()).trim();
+    if (!video || !parent) return;
+    const sub: string | null = this.categorySub().trim() || null;
+    this.api.setCategory(video.videoId, parent, sub).subscribe({
+      next: (): void => {
+        this.videos.update((all) =>
+          all.map((v) =>
+            v.videoId === video.videoId ? { ...v, parentCategory: parent, subCategory: sub } : v,
+          ),
+        );
+        this.categoryTarget.set(null);
+        this.loadCategories();
+      },
+      error: (err: unknown): void => this.notice.set(describeHttpError(err, 'Failed to save the category.')),
+    });
+  }
+
+  // ── Blocks / unsubscribe ───────────────────────────────────────────────────
+  blockVideo(video: IVideoWithRating): void {
+    if (!confirm(`Block "${video.title}"? It will no longer show up anywhere.`)) return;
+    this.api.addBlock('video', video.videoId, video.title).subscribe({
+      next: (): void => {
+        this.removeLocally(video.videoId);
+        this.queueState.forgetVideo(video.videoId);
+      },
+      error: (err: unknown): void => this.notice.set(describeHttpError(err, 'Failed to block the video.')),
+    });
+  }
+
+  blockChannel(video: IVideoWithRating): void {
+    if (!video.channelId) return;
+    const name: string = video.channelTitle ?? video.channelId;
+    if (!confirm(`Block channel "${name}"? All its videos will be hidden.`)) return;
+    this.api.addBlock('channel', video.channelId, name).subscribe({
+      next: (): void => this.loadVideos(),
+      error: (err: unknown): void => this.notice.set(describeHttpError(err, 'Failed to block the channel.')),
+    });
+  }
+
+  unsubscribe(video: IVideoWithRating): void {
+    if (!video.channelId) return;
+    const name: string = video.channelTitle ?? video.channelId;
+    if (!confirm(`Unsubscribe from "${name}" on YouTube?`)) return;
+    this.api.unsubscribeChannel(video.channelId).subscribe({
+      next: (): void => this.notice.set(`Unsubscribed from ${name}.`),
+      error: (err: unknown): void => this.notice.set(describeHttpError(err, 'Failed to unsubscribe.')),
+    });
+  }
+
+  // ── Player ─────────────────────────────────────────────────────────────────
+  openPlayer(video: { videoId: string; title: string; channelTitle: string | null }): void {
+    this.selectedVideo.set({
+      videoId: video.videoId,
+      title: video.title,
+      channelTitle: video.channelTitle,
+    });
   }
 
   closePlayer(): void {

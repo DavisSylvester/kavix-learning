@@ -27,22 +27,39 @@
         (click)="state.selectRun(run.id)"
       >
         <div>
-          <strong>{{ run.topicName ?? 'Unknown Topic' }}</strong>
+          <strong>{{ run.source === 'subscription' ? 'Subscriptions' : (run.topicName ?? 'Unknown topic') }}</strong>
           <span class="ms-2 text-muted small">{{ run.startedAt | date: 'MMM d, y h:mm a' }}</span>
         </div>
         <div class="d-flex gap-3 align-items-center">
+          @if (run.ranker) {
+            <span
+              class="badge ranker-badge"
+              [class.ranker-local]="run.ranker === 'local'"
+              [class.ranker-claude]="run.ranker === 'claude'"
+              [title]="run.rankerNote ?? ('Ranked by ' + run.ranker)"
+              data-testid="ranker-badge"
+            >{{ run.ranker }}</span>
+          }
           <span class="badge"
-            [class.bg-success]="run.status === 'completed'"
+            data-testid="run-status"
+            [class.bg-success]="run.status === 'success'"
             [class.bg-warning]="run.status === 'running'"
             [class.bg-danger]="run.status === 'failed'"
+            [title]="run.error ?? ''"
           >{{ run.status }}</span>
-          <span class="text-muted small">{{ run.discoveredCount }} found · {{ run.emailedCount }} emailed</span>
+          <span class="text-muted small">{{ run.discoveredCount }} found · {{ run.shortlistedCount }} shortlisted · {{ run.emailedCount }} in digest</span>
           <span class="text-muted">{{ state.selectedRunId() === run.id ? '▲' : '▼' }}</span>
         </div>
       </div>
 
       @if (state.selectedRunId() === run.id) {
         <div class="card-body">
+          @if (run.error) {
+            <div class="alert alert-danger py-1 small">{{ run.error }}</div>
+          }
+          @if (run.topicId) {
+            <a class="small d-inline-block mb-2" routerLink="/videos" [queryParams]="{ topicId: run.topicId }">All videos for this topic</a>
+          }
           @if (state.loadingVideos()) {
             <div class="text-center py-2">
               <div class="spinner-border spinner-border-sm" role="status"></div>
@@ -56,8 +73,10 @@
                   <tr>
                     <th>Title</th>
                     <th>Channel</th>
-                    <th>Score</th>
-                    <th>Emailed</th>
+                    <th>Rule</th>
+                    <th>LLM</th>
+                    <th>Final</th>
+                    <th>Digest</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -65,8 +84,13 @@
                     <tr>
                       <td>
                         <a [href]="v.url" target="_blank" rel="noopener">{{ v.title }}</a>
+                        @if (v.summary || v.reason) {
+                          <div class="small text-muted">{{ v.summary ?? v.reason }}</div>
+                        }
                       </td>
                       <td class="text-muted small">{{ v.channelTitle ?? '—' }}</td>
+                      <td>{{ (v.ruleScore * 100).toFixed(0) }}%</td>
+                      <td>{{ (v.llmScore * 100).toFixed(0) }}%</td>
                       <td>{{ (v.finalScore * 100).toFixed(0) }}%</td>
                       <td>{{ v.includedInEmail ? '✓' : '' }}</td>
                     </tr>

@@ -1,63 +1,94 @@
+import 'package:youtube_daily_digest/core/api/json_helpers.dart';
+
 class Video {
   final String videoId;
   final String title;
+  final String description;
   final String? channelId;
   final String? channelTitle;
   final String publishedAt;
   final String url;
-  final String? description;
   final String? thumbnailUrl;
   final String firstSeenAt;
-  final int isShort;
+  final bool isShort;
+  final String defaultLanguage;
+  final String source;
+  final String? parentCategory;
+  final String? subCategory;
+  final int? rating;
 
   const Video({
     required this.videoId,
     required this.title,
+    this.description = '',
     this.channelId,
     this.channelTitle,
-    required this.publishedAt,
-    required this.url,
-    this.description,
+    this.publishedAt = '',
+    this.url = '',
     this.thumbnailUrl,
-    required this.firstSeenAt,
-    required this.isShort,
+    this.firstSeenAt = '',
+    this.isShort = false,
+    this.defaultLanguage = 'en',
+    this.source = 'topic',
+    this.parentCategory,
+    this.subCategory,
+    this.rating,
   });
 
-  factory Video.fromJson(Map<String, dynamic> json) {
-    return Video(
-      videoId: json['videoId'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      channelId: json['channelId'] as String?,
-      channelTitle: json['channelTitle'] as String?,
-      publishedAt: json['publishedAt'] as String? ?? '',
-      url: json['url'] as String? ?? '',
-      description: json['description'] as String?,
-      thumbnailUrl: json['thumbnailUrl'] as String?,
-      firstSeenAt: json['firstSeenAt'] as String? ?? '',
-      isShort: (json['isShort'] as num?)?.toInt() ?? 0,
-    );
-  }
+  factory Video.fromJson(Map<String, dynamic> json) => Video(
+        videoId: asString(json['videoId']),
+        title: asString(json['title']),
+        description: asString(json['description']),
+        channelId: asStringOrNull(json['channelId']),
+        channelTitle: asStringOrNull(json['channelTitle']),
+        publishedAt: asString(json['publishedAt']),
+        url: asString(json['url']),
+        thumbnailUrl: asStringOrNull(json['thumbnailUrl']),
+        firstSeenAt: asString(json['firstSeenAt']),
+        isShort: asBool(json['isShort']),
+        defaultLanguage: asString(json['defaultLanguage'], fallback: 'en'),
+        source: asString(json['source'], fallback: 'topic'),
+        parentCategory: asStringOrNull(json['parentCategory']),
+        subCategory: asStringOrNull(json['subCategory']),
+        rating: asIntOrNull(json['rating']),
+      );
 
-  Map<String, dynamic> toJson() => {
-        'videoId': videoId,
-        'title': title,
-        'channelId': channelId,
-        'channelTitle': channelTitle,
-        'publishedAt': publishedAt,
-        'url': url,
-        'description': description,
-        'thumbnailUrl': thumbnailUrl,
-        'firstSeenAt': firstSeenAt,
-        'isShort': isShort,
-      };
+  Video copyWith({
+    int? rating,
+    bool? isShort,
+    String? parentCategory,
+    String? subCategory,
+  }) =>
+      Video(
+        videoId: videoId,
+        title: title,
+        description: description,
+        channelId: channelId,
+        channelTitle: channelTitle,
+        publishedAt: publishedAt,
+        url: url,
+        thumbnailUrl: thumbnailUrl,
+        firstSeenAt: firstSeenAt,
+        isShort: isShort ?? this.isShort,
+        defaultLanguage: defaultLanguage,
+        source: source,
+        parentCategory: parentCategory ?? this.parentCategory,
+        subCategory: subCategory ?? this.subCategory,
+        rating: rating ?? this.rating,
+      );
 
-  bool get isShortVideo => isShort == 1;
+  String get youtubeUrl => isShort
+      ? 'https://www.youtube.com/shorts/$videoId'
+      : 'https://www.youtube.com/watch?v=$videoId';
 
-  String get youtubeUrl {
-    if (isShortVideo) {
-      return 'https://www.youtube.com/shorts/$videoId';
-    }
-    return 'https://www.youtube.com/watch?v=$videoId';
+  String get thumbnail =>
+      thumbnailUrl ?? 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg';
+
+  String? get categoryLabel {
+    final parent = parentCategory;
+    if (parent == null || parent.isEmpty) return null;
+    final sub = subCategory;
+    return (sub == null || sub.isEmpty) ? parent : '$parent / $sub';
   }
 }
 
@@ -74,19 +105,12 @@ class VideosResponse {
     required this.pageSize,
   });
 
-  factory VideosResponse.fromJson(Map<String, dynamic> json) {
-    final videosData = json['videos'] as List<dynamic>? ?? [];
-    return VideosResponse(
-      videos: videosData
-          .map((v) => Video.fromJson(v as Map<String, dynamic>))
-          .toList(),
-      total: (json['total'] as num?)?.toInt() ?? 0,
-      page: (json['page'] as num?)?.toInt() ?? 1,
-      pageSize: (json['pageSize'] as num?)?.toInt() ?? 50,
-    );
-  }
+  factory VideosResponse.fromJson(Map<String, dynamic> json) => VideosResponse(
+        videos: asMapList(json['videos']).map(Video.fromJson).toList(),
+        total: asInt(json['total']),
+        page: asInt(json['page'], fallback: 1),
+        pageSize: asInt(json['pageSize'], fallback: 50),
+      );
 
-  int get totalPages => pageSize > 0 ? (total / pageSize).ceil() : 0;
-  bool get hasNextPage => page < totalPages;
-  bool get hasPrevPage => page > 1;
+  bool get hasNextPage => page * pageSize < total;
 }

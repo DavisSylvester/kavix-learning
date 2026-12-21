@@ -1,156 +1,104 @@
-class TopicLastRun {
-  final String status;
-  final String startedAt;
-  final String? finishedAt;
-  final int discoveredCount;
-
-  const TopicLastRun({
-    required this.status,
-    required this.startedAt,
-    this.finishedAt,
-    required this.discoveredCount,
-  });
-
-  factory TopicLastRun.fromJson(Map<String, dynamic> json) {
-    return TopicLastRun(
-      status: json['status'] as String? ?? 'unknown',
-      startedAt: json['startedAt'] as String? ?? '',
-      finishedAt: json['finishedAt'] as String?,
-      discoveredCount: (json['discoveredCount'] as num?)?.toInt() ?? 0,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'status': status,
-        'startedAt': startedAt,
-        'finishedAt': finishedAt,
-        'discoveredCount': discoveredCount,
-      };
-}
+import 'package:youtube_daily_digest/core/api/json_helpers.dart';
+import 'package:youtube_daily_digest/features/runs/models/run.dart';
 
 class TopicQuery {
-  final int id;
-  final int topicId;
+  final String id;
   final String queryText;
   final int priority;
-  final int isActive;
+  final bool isActive;
 
   const TopicQuery({
     required this.id,
-    required this.topicId,
     required this.queryText,
     required this.priority,
     required this.isActive,
   });
 
-  factory TopicQuery.fromJson(Map<String, dynamic> json) {
-    return TopicQuery(
-      id: (json['id'] as num).toInt(),
-      topicId: (json['topicId'] as num).toInt(),
-      queryText: json['queryText'] as String? ?? '',
-      priority: (json['priority'] as num?)?.toInt() ?? 1,
-      isActive: (json['isActive'] as num?)?.toInt() ?? 1,
-    );
-  }
+  factory TopicQuery.fromJson(Map<String, dynamic> json) => TopicQuery(
+        id: asString(json['id']),
+        queryText: asString(json['queryText']),
+        priority: asInt(json['priority'], fallback: 1),
+        isActive: asBool(json['isActive'], fallback: true),
+      );
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'topicId': topicId,
-        'queryText': queryText,
-        'priority': priority,
-        'isActive': isActive,
-      };
-
-  TopicQuery copyWith({
-    int? id,
-    int? topicId,
-    String? queryText,
-    int? priority,
-    int? isActive,
-  }) {
-    return TopicQuery(
-      id: id ?? this.id,
-      topicId: topicId ?? this.topicId,
-      queryText: queryText ?? this.queryText,
-      priority: priority ?? this.priority,
-      isActive: isActive ?? this.isActive,
-    );
-  }
+  TopicQuery copyWith({String? queryText, int? priority, bool? isActive}) =>
+      TopicQuery(
+        id: id,
+        queryText: queryText ?? this.queryText,
+        priority: priority ?? this.priority,
+        isActive: isActive ?? this.isActive,
+      );
 }
 
 class Topic {
-  final int id;
+  final String id;
   final String name;
   final String slug;
-  final int isActive;
+  final bool isActive;
+  final int? maxAgeDays;
   final String createdAt;
   final int videoCount;
-  final TopicLastRun? lastRun;
+  final Run? lastRun;
   final List<TopicQuery> queries;
 
   const Topic({
     required this.id,
     required this.name,
-    required this.slug,
+    this.slug = '',
     required this.isActive,
-    required this.createdAt,
-    required this.videoCount,
+    this.maxAgeDays,
+    this.createdAt = '',
+    this.videoCount = 0,
     this.lastRun,
-    required this.queries,
+    this.queries = const [],
   });
 
   factory Topic.fromJson(Map<String, dynamic> json) {
-    final lastRunData = json['lastRun'];
-    final queriesData = json['queries'];
-
+    final lastRun = json['lastRun'];
     return Topic(
-      id: (json['id'] as num).toInt(),
-      name: json['name'] as String? ?? '',
-      slug: json['slug'] as String? ?? '',
-      isActive: (json['isActive'] as num?)?.toInt() ?? 1,
-      createdAt: json['createdAt'] as String? ?? '',
-      videoCount: (json['videoCount'] as num?)?.toInt() ?? 0,
-      lastRun: lastRunData != null
-          ? TopicLastRun.fromJson(lastRunData as Map<String, dynamic>)
-          : null,
-      queries: queriesData != null
-          ? (queriesData as List<dynamic>)
-              .map((q) => TopicQuery.fromJson(q as Map<String, dynamic>))
-              .toList()
-          : [],
+      id: asString(json['id']),
+      name: asString(json['name']),
+      slug: asString(json['slug']),
+      isActive: asBool(json['isActive'], fallback: true),
+      maxAgeDays: asIntOrNull(json['maxAgeDays']),
+      createdAt: asString(json['createdAt']),
+      videoCount: asInt(json['videoCount']),
+      lastRun: lastRun is Map<String, dynamic> ? Run.fromJson(lastRun) : null,
+      queries: asMapList(json['queries']).map(TopicQuery.fromJson).toList(),
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'slug': slug,
-        'isActive': isActive,
-        'createdAt': createdAt,
-        'videoCount': videoCount,
-        'lastRun': lastRun?.toJson(),
-        'queries': queries.map((q) => q.toJson()).toList(),
-      };
-
   Topic copyWith({
-    int? id,
     String? name,
-    String? slug,
-    int? isActive,
-    String? createdAt,
+    bool? isActive,
+    int? maxAgeDays,
+    bool clearMaxAgeDays = false,
     int? videoCount,
-    TopicLastRun? lastRun,
+    Run? lastRun,
     List<TopicQuery>? queries,
-  }) {
-    return Topic(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      slug: slug ?? this.slug,
-      isActive: isActive ?? this.isActive,
-      createdAt: createdAt ?? this.createdAt,
-      videoCount: videoCount ?? this.videoCount,
-      lastRun: lastRun ?? this.lastRun,
-      queries: queries ?? this.queries,
-    );
+  }) =>
+      Topic(
+        id: id,
+        name: name ?? this.name,
+        slug: slug,
+        isActive: isActive ?? this.isActive,
+        maxAgeDays: clearMaxAgeDays ? null : (maxAgeDays ?? this.maxAgeDays),
+        createdAt: createdAt,
+        videoCount: videoCount ?? this.videoCount,
+        lastRun: lastRun ?? this.lastRun,
+        queries: queries ?? this.queries,
+      );
+
+  /// Human label for the "published within" window.
+  String get maxAgeLabel {
+    final d = maxAgeDays;
+    if (d == null) return 'Any age';
+    return switch (d) {
+      7 => 'Last week',
+      30 => 'Last month',
+      90 => 'Last 3 months',
+      365 => 'Last year',
+      _ => 'Last $d days',
+    };
   }
 }

@@ -4,22 +4,18 @@ import 'package:youtube_daily_digest/router.dart';
 import 'package:youtube_daily_digest/shared/theme.dart';
 
 void main() {
-  runApp(
-    const ProviderScope(
-      child: YouTubeDailyDigestApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: YouTubeDailyDigestApp()));
 }
 
-class YouTubeDailyDigestApp extends StatelessWidget {
+class YouTubeDailyDigestApp extends ConsumerWidget {
   const YouTubeDailyDigestApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: 'YouTube Daily Digest',
       theme: buildAppTheme(),
-      routerConfig: goRouter,
+      routerConfig: ref.watch(routerProvider),
       debugShowCheckedModeBanner: false,
     );
   }

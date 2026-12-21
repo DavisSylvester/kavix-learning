@@ -46,3 +46,18 @@ ui/.angular/
 
 # Bun cache
 .bun/
+
+# E2E secrets (Auth0 test users, provisioner secret)
+.env.e2e.local
+.env.*.local
+
+
+infra/aws/cdk.out
+infra/aws/node_modules
+**/cdk.out
+
+# Auth0 CLI login state written into the repo by a shell with no HOME (holds tokens)
+.config/
+
+# Claude Code settings (never committed)
+.claude/*settings*.json
