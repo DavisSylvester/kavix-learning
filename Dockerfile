@@ -10,6 +10,8 @@ ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json ./
 COPY src ./src
+# Digest HTML copies are written here; the bun user must own it.
+RUN mkdir -p /app/reports && chown bun:bun /app/reports
 USER bun
 EXPOSE 3101
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

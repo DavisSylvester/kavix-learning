@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import type { IFoundVideo, IRankingHints, ISubscriptionRunnerDeps } from '../interfaces/index.mjs';
 import { logger } from '../config/logger.mjs';
+import { saveDigestReport } from '../digest/report-writer.mjs';
 
 const DAY_MS: number = 24 * 3600 * 1000;
 /** Never look further back than this, even if the last successful run was long ago. */
@@ -125,8 +125,7 @@ export class SubscriptionRunnerService {
           topicId: null,
           videos: top.map((s) => ({ ...s.video, summary: s.summary, reason: s.reason, category: s.category })),
         });
-        htmlPath = join(this.deps.reportsDir, new Date().toISOString().slice(0, 10), 'subscriptions.html');
-        await Bun.write(htmlPath, digest.html);
+        htmlPath = await saveDigestReport(this.deps.reportsDir, 'subscriptions.html', digest.html);
         for (const n of this.deps.notifiers) {
           try {
             await n.send('YouTube subscriptions digest', digest.html, digest.text);

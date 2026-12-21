@@ -36,6 +36,9 @@ Durable facts and decisions. Dates are absolute; times are US Central.
   any `put-secret-value`, or signed rating links in sent digests stop verifying.
 - **A fresh stack must be deployed with `-c desiredCount=0` first.** Empty secrets make `/ready` fail and the ECS circuit
   breaker rolls the deploy back.
+- **The container runs as non-root `bun`; anything it writes needs a directory created and chowned in the Dockerfile.**
+  The digest HTML copy is best-effort for that reason.
+- **CDK deploys build the image locally: Docker Desktop must be running.**
 - **Atlas access list must allow `0.0.0.0/0`.** Fargate tasks get changing public IPs (no NAT, on purpose for cost).
 - **Auth0 CLI under the PowerShell tool writes its login to `<cwd>/.config/auth0/config.json`** (HOME is unset there), so
   a login made in PowerShell is invisible to Git Bash and vice versa. That folder is in the repo dir and holds tokens;
@@ -60,5 +63,5 @@ Durable facts and decisions. Dates are absolute; times are US Central.
   the Samsung.
 - AWS: stack deployed; `https://digest.dsylvester.ai/health` and `/ready` return 200 (`db: ok`); `/v1` returns 401
   without a token; `pages-smoke` passes against the cloud (`E2E_BASE_URL`).
-- **Not verified in the cloud:** a ranked search (no Anthropic key yet), Google OAuth connect (redirect URI not added yet),
-  the 05:00 daily digest cron.
+- Cloud ranked search verified 2026-12-21: aluminum e2e passed, ranked by Claude (key from `.env` `ANTHROPIC_API_KEY_DAVIS`).
+- **Not verified in the cloud:** Google OAuth connect (redirect URI not added yet), the 05:00 daily digest cron.

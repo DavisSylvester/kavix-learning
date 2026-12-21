@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import type { Topic } from '../types/index.mjs';
 import type { IFoundVideo, IRankingHints, ITopicRunnerDeps } from '../interfaces/index.mjs';
 import { scoreByRules } from '../ranking/rules.mjs';
 import { logger } from '../config/logger.mjs';
+import { saveDigestReport } from '../digest/report-writer.mjs';
 
 const DAY_MS: number = 24 * 3600 * 1000;
 const RULE_SHORTLIST: number = 12;
@@ -126,8 +126,7 @@ export class TopicRunnerService {
           topicId: topic.id,
           videos: top.map((t) => ({ ...t.video, summary: t.summary, reason: t.reason })),
         });
-        htmlPath = join(this.deps.reportsDir, new Date().toISOString().slice(0, 10), `${topic.slug}.html`);
-        await Bun.write(htmlPath, digest.html);
+        htmlPath = await saveDigestReport(this.deps.reportsDir, `${topic.slug}.html`, digest.html);
         for (const n of this.deps.notifiers) {
           try {
             await n.send(`${topic.name} daily digest`, digest.html, digest.text);

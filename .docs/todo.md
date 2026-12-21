@@ -1,7 +1,5 @@
 ## Open
 
-- [ ] Put the Anthropic API key in the cloud secret — blocked on the owner adding `ANTHROPIC_API_KEY` to `.env`; then merge it into `youtube-digest-app-prod` and force a new ECS deployment
-- [ ] Run `aluminum-extrusions` e2e against the cloud (`E2E_BASE_URL=https://digest.dsylvester.ai`) — waits on the Anthropic key
 - [ ] Add Google OAuth redirect URI `https://digest.dsylvester.ai/oauth/google/callback` — owner, in Google Cloud Console
 - [ ] Click "Connect YouTube" on the web Subscriptions page (cloud and/or local) — owner; old yt-sub-digest token expired
 - [ ] Confirm the 05:00 CST daily digest cron ran in the cloud — check `/youtube-digest/api-prod` logs the morning after deploy
@@ -11,6 +9,10 @@
 - [ ] Review the pre-existing untracked May 2026 docs (`docs/api-spec.md`, `docs/implementation-plan.md`, `docs/superpowers/plans/2026-05-16-p*.md`, `ui/memory.md`) — left out of the commit on purpose
 
 ## Done
+
+- [X] Anthropic key in the cloud secret — copied from `.env` `ANTHROPIC_API_KEY_DAVIS` on 2026-12-21; ECS redeployed
+- [X] Cloud aluminum e2e — Playwright passed against https://digest.dsylvester.ai; run log `ranker: claude`, 49 found
+- [X] Runs no longer fail when the HTML report can't be saved — `/app/reports` created in the image; `saveDigestReport` logs and continues; 54 tests pass
 
 - [X] Merge yt-sub-digest into this repo — imports ran (ratings 2, prefs 3, queue 2, blocks 3, overrides 6); backend 51 tests pass
 - [X] MongoDB storage — SQLite import 4 topics / 386 videos / 28 runs, idempotent re-run checked

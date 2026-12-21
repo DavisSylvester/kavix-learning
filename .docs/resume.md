@@ -15,7 +15,8 @@ secret first and keep every other key, especially `RATING_LINK_SECRET`), force a
   `docs/merge-yt-sub-digest-plan.md`, `mobile/README.md`.
 - Outside the repo: Auth0 vault `C:\Users\davis\.claude\.vault\knowledges-bases\auth0\` (`main.md`,
   `tenant-auth-mgmt-it.md`); sibling `D:\projects\davisSylvester\bjj-open-mat\infra` (CDK style reference, owns the
-  Atlas cluster); `../yt-sub-digest` (merged source, kept for reference).
+  Atlas cluster); the merged yt-sub-digest source was deleted locally on 2026-12-21; its history is on GitHub branch
+  `archive/yt-sub-digest` (commit `efdefe8`).
 
 ## Files changed this session (by area)
 

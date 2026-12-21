@@ -82,6 +82,7 @@ export type ContainerOverrides = {
   notifiers?: IDigestNotifier[];
   youtubeClient?: IYouTubeUserClient;
   googleOAuth?: IGoogleOAuth;
+  reportsDir?: string;
 };
 
 /** Composition root: the one place that constructs things. Everything else receives its dependencies. */
@@ -117,7 +118,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     notifiers.push(new TelegramNotifier(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID));
   }
 
-  const reportsDir = join(import.meta.dir, '..', 'reports');
+  const reportsDir: string = overrides.reportsDir ?? join(import.meta.dir, '..', 'reports');
   const youtubeClient = overrides.youtubeClient ?? new YouTubeUserClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI, repos.oauthTokens);
   const googleOAuth = overrides.googleOAuth ?? new GoogleOAuth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI);
   const signer = new OAuthStateSigner(env.RATING_LINK_SECRET || randomBytes(32).toString('hex'));

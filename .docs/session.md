@@ -31,3 +31,13 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 **Left unfinished**
 - Anthropic key in the cloud secret, cloud aluminum e2e, Google OAuth redirect URI, "Connect YouTube", cron check,
   APK release signing, iOS. See `todo.md`.
+
+## 2026-12-21 (afternoon): cloud ranking
+
+- Owner asked to use `ANTHROPIC_API_KEY_DAVIS` from `.env`; copied into the AWS secret as `ANTHROPIC_API_KEY` (merged, value never printed), forced an ECS redeploy.
+- First cloud aluminum run ranked with Claude, then **failed writing `/app/reports/<date>/<slug>.html`** (ENOENT): the
+  directory didn't exist and the container runs as the non-root `bun` user. Fixed both ways: the Dockerfile creates
+  `/app/reports` owned by `bun`, and `src/digest/report-writer.mts` makes the HTML copy best-effort (logs, returns null).
+- Redeploy first failed because Docker Desktop wasn't running; started it and redeployed.
+- Cloud aluminum e2e then passed (49 found, `ranker: claude`).
+- Old `yt-sub-digest` folder deleted after pushing its history to GitHub branch `archive/yt-sub-digest`.
