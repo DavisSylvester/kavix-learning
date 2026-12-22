@@ -8,29 +8,27 @@
   <button class="btn btn-sm btn-outline-secondary" (click)="state.loadVideos()">Refresh</button>
 </div>
 
+@if (state.notice(); as msg) {
+  <div class="alert alert-info d-flex justify-content-between" role="status" data-testid="notice">
+    <span>{{ msg }}</span>
+    <button type="button" class="btn-close" aria-label="Dismiss" (click)="state.notice.set(null)"></button>
+  </div>
+}
+
 <!-- Filters -->
-<div class="row g-2 mb-3">
+<div class="row g-2 mb-3 align-items-center" data-testid="video-filters">
   <div class="col-auto d-flex align-items-center gap-2">
-    <label class="form-label mb-0 fw-semibold">Date:</label>
+    <label class="form-label mb-0 fw-semibold" for="firstSeen">First seen:</label>
     <input
+      id="firstSeen"
       type="date"
       [ngModel]="state.selectedDate()"
       (ngModelChange)="state.onDateChange($event)"
-      class="form-control form-control-sm"
-      style="width: 160px"
+      class="form-control form-control-sm filter-date"
     />
-    <button
-      class="btn btn-sm btn-outline-danger"
-      (click)="state.goToToday()"
-      [disabled]="state.selectedDate() === state.todayString()"
-      title="Jump to today"
-    >
-      Today
-    </button>
+    <button class="btn btn-sm btn-outline-danger" (click)="state.goToToday()" [disabled]="state.selectedDate() === state.todayString()">Today</button>
     @if (state.selectedDate()) {
-      <button class="btn btn-sm btn-outline-secondary" (click)="state.clearDate()" title="Show all dates">
-        All Dates
-      </button>
+      <button class="btn btn-sm btn-outline-secondary" (click)="state.clearDate()">All dates</button>
     }
   </div>
   <div class="col">
@@ -39,9 +37,73 @@
       (ngModelChange)="state.setSearchTerm($event)"
       class="form-control form-control-sm"
       placeholder="Filter by title or channel..."
+      aria-label="Filter by title or channel"
     />
   </div>
+  <div class="col-auto">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Shorts filter">
+      <button type="button" class="btn" [class.btn-secondary]="state.shortsFilter() === 'all'" [class.btn-outline-secondary]="state.shortsFilter() !== 'all'" (click)="state.setShortsFilter('all')">All</button>
+      <button type="button" class="btn" [class.btn-secondary]="state.shortsFilter() === 'no-shorts'" [class.btn-outline-secondary]="state.shortsFilter() !== 'no-shorts'" (click)="state.setShortsFilter('no-shorts')">No Shorts</button>
+      <button type="button" class="btn" [class.btn-secondary]="state.shortsFilter() === 'shorts'" [class.btn-outline-secondary]="state.shortsFilter() !== 'shorts'" (click)="state.setShortsFilter('shorts')">Shorts</button>
+    </div>
+  </div>
+  <div class="col-auto">
+    <select class="form-select form-select-sm filter-select" aria-label="Topic" data-testid="filter-topic"
+      [ngModel]="state.topicFilter()" (ngModelChange)="state.setTopicFilter($event)">
+      <option [ngValue]="null">All topics</option>
+      @for (topic of state.topics(); track topic.id) {
+        <option [ngValue]="topic.id">{{ topic.name }}</option>
+      }
+    </select>
+  </div>
+  <div class="col-auto">
+    <select class="form-select form-select-sm filter-select" aria-label="Source"
+      [ngModel]="state.sourceFilter()" (ngModelChange)="state.setSourceFilter($event)">
+      <option [ngValue]="null">All sources</option>
+      <option value="topic">Topics</option>
+      <option value="subscription">Subscriptions</option>
+    </select>
+  </div>
+  <div class="col-auto">
+    <select class="form-select form-select-sm filter-select" aria-label="Category"
+      [ngModel]="state.categoryFilter()" (ngModelChange)="state.setCategoryFilter($event)">
+      <option [ngValue]="null">All categories</option>
+      @for (c of state.categories(); track c) {
+        <option [ngValue]="c">{{ c }}</option>
+      }
+    </select>
+  </div>
+  <div class="col-auto">
+    <select class="form-select form-select-sm filter-select" aria-label="Published within" data-testid="filter-published-within"
+      [ngModel]="state.publishedWithin() === null ? '' : '' + state.publishedWithin()"
+      (ngModelChange)="onWithinChange($event)">
+      @for (p of withinPresets; track p.value) {
+        <option [value]="p.value">{{ p.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="col-auto form-check form-switch ms-2">
+    <input class="form-check-input" type="checkbox" role="switch" id="englishOnly"
+      [ngModel]="state.englishOnly()" (ngModelChange)="state.setEnglishOnly($event)" />
+    <label class="form-check-label small" for="englishOnly">English only</label>
+  </div>
 </div>
+
+<!-- Selection action bar -->
+@if (state.hasSelection()) {
+  <div class="selection-bar mb-2 d-flex align-items-center gap-3">
+    <span class="text-muted small">{{ state.selectionCount() }} video{{ state.selectionCount() !== 1 ? 's' : '' }} selected</span>
+    <button class="btn btn-sm btn-outline-secondary" (click)="addSelectedToQueue()">
+      ➕ Add to Queue
+    </button>
+    <button class="btn btn-sm btn-link text-muted p-0" (click)="state.clearSelection()">
+      Clear
+    </button>
+  </div>
+}
+
+<!-- Queue panel (shown when queue has items) -->
+<app-queue-panel />
 
 @if (state.loading()) {
   <div class="text-center py-5">
@@ -58,28 +120,50 @@
     <table class="table table-hover align-middle bg-white rounded shadow-sm">
       <thead class="table-dark">
         <tr>
+          <th style="width: 36px">
+            <input
+              type="checkbox"
+              class="form-check-input"
+              [checked]="state.selectionCount() === state.filteredVideos().length && state.filteredVideos().length > 0"
+              [indeterminate]="state.hasSelection() && state.selectionCount() < state.filteredVideos().length"
+              (change)="state.selectionCount() === state.filteredVideos().length ? state.clearSelection() : state.selectAll()"
+              title="Select all"
+            />
+          </th>
           <th style="width: 130px">Thumbnail</th>
           <th>Title</th>
           <th>Channel</th>
           <th class="text-nowrap">Published</th>
+          <th>Category</th>
           <th class="text-nowrap">First Seen</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
         @for (video of state.filteredVideos(); track video.videoId) {
-          <tr>
+          <tr data-testid="video-row" [attr.data-video-id]="video.videoId" [class.table-warning]="queueState.currentVideo()?.videoId === video.videoId">
             <td>
-              @if (video.thumbnailUrl) {
-                <img
-                  [src]="video.thumbnailUrl"
-                  [alt]="video.title"
-                  class="thumbnail-sm"
-                  loading="lazy"
-                />
-              } @else {
-                <div class="thumbnail-placeholder">No image</div>
-              }
+              <input
+                type="checkbox"
+                class="form-check-input"
+                [checked]="state.isSelected(video.videoId)"
+                (change)="state.toggleSelect(video.videoId)"
+              />
+            </td>
+            <td>
+              <div class="thumbnail-wrap" (click)="state.openPlayer(video)" title="Play video">
+                @if (video.thumbnailUrl) {
+                  <img
+                    [src]="video.thumbnailUrl"
+                    [alt]="video.title"
+                    class="thumbnail-sm"
+                    loading="lazy"
+                  />
+                } @else {
+                  <div class="thumbnail-placeholder">No image</div>
+                }
+                <div class="thumbnail-play-overlay">▶</div>
+              </div>
             </td>
             <td>
               <div class="d-flex align-items-start gap-2 flex-wrap">
@@ -90,13 +174,33 @@
                     title="YouTube Short (60s or less)"
                   >&#9654; Short</span>
                 }
-                <a
-                  [href]="video.isShort ? 'https://www.youtube.com/shorts/' + video.videoId : video.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="fw-semibold text-decoration-none link-dark"
-                  [title]="video.title"
-                >{{ video.title }}</a>
+                @if (queueState.currentVideo()?.videoId === video.videoId) {
+                  <span class="badge bg-warning text-dark flex-shrink-0 mt-1" style="font-size: 0.65rem">
+                    ▶ Playing
+                  </span>
+                }
+                <div class="d-flex flex-column gap-1">
+                  <a
+                    [href]="video.isShort ? 'https://www.youtube.com/shorts/' + video.videoId : video.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="fw-semibold text-decoration-none link-dark"
+                    [title]="video.title"
+                  >{{ video.title }}</a>
+                  <div class="video-rating">
+                    @for (star of stars; track star) {
+                      <button
+                        class="btn btn-link p-0 me-1 star-btn"
+                        [class.text-warning]="(video.rating ?? 0) >= star"
+                        [class.text-muted]="(video.rating ?? 0) < star"
+                        [disabled]="state.submittingRating()"
+                        [attr.data-testid]="'star-' + star"
+                        (click)="state.setRating(video.videoId, star)"
+                        [title]="'Rate ' + star + ' star' + (star === 1 ? '' : 's')"
+                      >★</button>
+                    }
+                  </div>
+                </div>
               </div>
             </td>
             <td class="text-muted small">
@@ -113,21 +217,55 @@
                 {{ video.channelTitle ?? '—' }}
               }
             </td>
-            <td class="text-muted small text-nowrap">
+            <td class="text-muted small text-nowrap" data-testid="published" [attr.data-published]="video.publishedAt">
               {{ video.publishedAt | date : 'mediumDate' }}
+            </td>
+            <td class="small">
+              @if (video.parentCategory) {
+                <span class="badge bg-secondary">{{ video.parentCategory }}{{ video.subCategory ? ' / ' + video.subCategory : '' }}</span>
+              } @else {
+                <span class="text-muted">&mdash;</span>
+              }
             </td>
             <td class="text-muted small text-nowrap">
               {{ video.firstSeenAt | date : 'mediumDate' }}
             </td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
               <button
-                class="btn btn-sm btn-outline-danger py-0 px-2"
-                style="font-size: 0.75rem"
+                class="btn btn-sm btn-outline-secondary py-0 px-2 me-1 action-btn"
+                [title]="queueState.isInQueue(video.videoId) ? 'Already in queue' : 'Add to queue'"
+                [disabled]="queueState.isInQueue(video.videoId)"
+                data-testid="add-to-queue"
+                (click)="queueState.addToQueue(video)"
+              >{{ queueState.isInQueue(video.videoId) ? '✓' : '➕' }}</button>
+              <button class="btn btn-sm btn-outline-secondary py-0 px-2 action-btn" type="button"
+                title="More actions" data-testid="more-actions"
+                (click)="toggleMenu(video.videoId)">&#8943;</button>
+              <button
+                class="btn btn-sm btn-outline-danger py-0 px-2 action-btn ms-1"
                 title="Delete video"
+                data-testid="delete-video"
                 (click)="state.promptDelete(video)"
               >&#x00D7;</button>
             </td>
           </tr>
+          @if (openMenuId() === video.videoId) {
+            <tr class="actions-row" data-testid="actions-row">
+              <td colspan="8">
+                <div class="d-flex flex-wrap gap-2 justify-content-end">
+                  <button class="btn btn-sm btn-outline-secondary" (click)="act(() => state.promptCategory(video))">Recategorize...</button>
+                  <button class="btn btn-sm btn-outline-secondary" (click)="act(() => state.toggleShort(video))">{{ video.isShort ? 'Unmark as Short' : 'Mark as Short' }}</button>
+                  <button class="btn btn-sm btn-outline-danger" (click)="act(() => state.blockVideo(video))">Block video</button>
+                  @if (video.channelId) {
+                    <button class="btn btn-sm btn-outline-danger" (click)="act(() => state.blockChannel(video))">Block channel</button>
+                  }
+                  @if (video.source === 'subscription' && video.channelId) {
+                    <button class="btn btn-sm btn-outline-danger" (click)="act(() => state.unsubscribe(video))">Unsubscribe from channel</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
         }
       </tbody>
     </table>
@@ -144,7 +282,7 @@
           Show all dates
         </button>
       } @else {
-        No videos in the database yet. Run a digest job to fetch videos.
+        No videos match these filters yet.
       }
     </div>
   }
@@ -166,62 +304,102 @@
   }
 }
 
-<!-- Delete confirmation modal -->
-@if (state.deleteTarget()) {
+<!-- Video player modal -->
+@if (state.selectedVideo(); as video) {
   <div
-    class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
-    style="background: rgba(0,0,0,0.5); z-index: 1050"
-    (click)="state.cancelDelete()"
+    class="player-backdrop"
+    (click)="closePlayer()"
+    (keydown.escape)="closePlayer()"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
   >
     <div
-      class="card shadow-lg"
-      style="width: 480px; max-width: 95vw"
+      class="player-modal"
+      [class.player-modal--with-queue]="queueState.queue().length > 0"
       (click)="$event.stopPropagation()"
     >
+      <div class="player-content">
+        <div class="player-header">
+          <span class="player-title" [title]="video.title">{{ video.title }}</span>
+          <div class="player-header-actions">
+            <a
+              [href]="videoUrl(video.videoId)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="player-yt-link"
+              title="Open in YouTube"
+            >↗ YouTube</a>
+            <button class="player-close" (click)="closePlayer()" aria-label="Close player">×</button>
+          </div>
+        </div>
+        <div class="player-frame">
+          <div id="yt-player"></div>
+        </div>
+        <div class="player-footer">
+          <span class="text-muted small">{{ video.channelTitle }}</span>
+        </div>
+      </div>
+      @if (queueState.queue().length > 0) {
+        <div class="player-queue-sidebar">
+          <app-queue-panel [compact]="true" />
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- Delete confirmation modal -->
+@if (state.deleteTarget(); as target) {
+  <div class="modal-backdrop-custom" (click)="state.cancelDelete()">
+    <div class="card shadow-lg modal-card" (click)="$event.stopPropagation()">
       <div class="card-header d-flex align-items-center justify-content-between">
-        <span class="fw-semibold text-danger">Delete Video</span>
-        <button
-          type="button"
-          class="btn-close"
-          (click)="state.cancelDelete()"
-          [disabled]="state.deleting()"
-        ></button>
+        <span class="fw-semibold text-danger">Delete video</span>
+        <button type="button" class="btn-close" aria-label="Close" (click)="state.cancelDelete()" [disabled]="state.deleting()"></button>
       </div>
       <div class="card-body">
-        <p class="mb-1 small text-muted">You are about to permanently delete:</p>
-        <p class="fw-semibold mb-3">{{ state.deleteTarget()!.title }}</p>
-        <label class="form-label fw-semibold" for="deleteReason">
-          Reason <span class="text-danger">*</span>
-        </label>
-        <textarea
-          id="deleteReason"
-          class="form-control"
-          rows="3"
-          placeholder="Why is this video being deleted?"
-          [ngModel]="state.deleteReason()"
-          (ngModelChange)="state.deleteReason.set($event)"
-          (keyup.escape)="state.cancelDelete()"
-          [disabled]="state.deleting()"
-          autofocus
-        ></textarea>
+        <p class="mb-1 small text-muted">This permanently deletes the video (and removes it from queues):</p>
+        <p class="fw-semibold mb-0">{{ target.title }}</p>
       </div>
       <div class="card-footer d-flex justify-content-end gap-2">
-        <button
-          class="btn btn-outline-secondary"
-          (click)="state.cancelDelete()"
-          [disabled]="state.deleting()"
-        >Cancel</button>
-        <button
-          class="btn btn-danger"
-          (click)="state.confirmDelete()"
-          [disabled]="!state.deleteReason().trim() || state.deleting()"
-        >
+        <button class="btn btn-outline-secondary" (click)="state.cancelDelete()" [disabled]="state.deleting()">Cancel</button>
+        <button class="btn btn-danger" data-testid="confirm-delete" (click)="state.confirmDelete()" [disabled]="state.deleting()">
           @if (state.deleting()) {
             <span class="spinner-border spinner-border-sm me-1" role="status"></span>Deleting...
           } @else {
             Delete
           }
         </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Recategorize modal -->
+@if (state.categoryTarget(); as target) {
+  <div class="modal-backdrop-custom" (click)="state.cancelCategory()">
+    <div class="card shadow-lg modal-card" (click)="$event.stopPropagation()" data-testid="category-modal">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span class="fw-semibold">Recategorize</span>
+        <button type="button" class="btn-close" aria-label="Close" (click)="state.cancelCategory()"></button>
+      </div>
+      <div class="card-body">
+        <p class="fw-semibold small mb-3">{{ target.title }}</p>
+        <label class="form-label" for="catChoice">Existing category</label>
+        <select id="catChoice" class="form-select mb-3" [ngModel]="state.categoryChoice()" (ngModelChange)="state.categoryChoice.set($event)">
+          <option value="">(choose)</option>
+          @for (c of state.categories(); track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select>
+        <label class="form-label" for="catNew">...or a new category</label>
+        <input id="catNew" class="form-control mb-3" placeholder="Type a new category" [ngModel]="state.categoryNew()" (ngModelChange)="state.categoryNew.set($event)" />
+        <label class="form-label" for="catSub">Sub-category (optional)</label>
+        <input id="catSub" class="form-control" [ngModel]="state.categorySub()" (ngModelChange)="state.categorySub.set($event)" />
+      </div>
+      <div class="card-footer d-flex justify-content-end gap-2">
+        <button class="btn btn-outline-secondary" (click)="state.cancelCategory()">Cancel</button>
+        <button class="btn btn-danger" (click)="state.saveCategory()" [disabled]="!(state.categoryNew().trim() || state.categoryChoice())">Save</button>
       </div>
     </div>
   </div>

@@ -1,29 +1,508 @@
 @use 'bootstrap/scss/bootstrap';
 
-body {
-  background-color: #f8f9fa;
+/* ============================================================
+   Warm Editorial Theme — global tokens
+   ============================================================ */
+:root {
+  --color-bg: #fffbf5;
+  --color-surface: #ffffff;
+  --color-surface-alt: #fdf6ec;
+  --color-border: #e8dcc8;
+  --color-border-strong: #d6c3a3;
+  --color-text: #1c1917;
+  --color-text-muted: #78716c;
+  --color-accent: #f59e0b;
+  --color-accent-dark: #d97706;
+  --color-accent-light: #fef3c7;
+  --color-nav-bg: #ffffff;
+  --color-nav-border: #e8dcc8;
+  --color-success: #16a34a;
+  --color-success-light: #dcfce7;
+  --color-danger: #dc2626;
+  --color-danger-light: #fee2e2;
+  --color-warning: #d97706;
+  --color-warning-light: #fef3c7;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 8px rgba(28, 25, 23, 0.08);
+  --transition-base: 150ms ease;
 }
 
+/* ============================================================
+   Base
+   ============================================================ */
+html,
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--color-text);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--color-accent-dark);
+
+  &:hover {
+    color: var(--color-accent);
+  }
+}
+
+.text-muted,
+.small.text-muted {
+  color: var(--color-text-muted) !important;
+}
+
+.font-monospace {
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+}
+
+/* ============================================================
+   Navbar — white with warm tan underline
+   ============================================================ */
+.navbar.bg-danger {
+  background-color: var(--color-nav-bg) !important;
+  border-bottom: 1px solid var(--color-nav-border);
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.navbar .navbar-brand {
+  color: var(--color-text) !important;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  font-size: 1.15rem;
+}
+
+.navbar .nav-link {
+  color: var(--color-text-muted) !important;
+  font-weight: 500;
+  position: relative;
+  transition: color var(--transition-base);
+
+  &:hover {
+    color: var(--color-text) !important;
+  }
+
+  &.active {
+    color: var(--color-text) !important;
+    font-weight: 600;
+    text-decoration: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0.75rem;
+      right: 0.75rem;
+      bottom: -0.85rem;
+      height: 2px;
+      background: var(--color-accent);
+    }
+  }
+}
+
+/* ============================================================
+   Stats bar — warm amber banner
+   ============================================================ */
+.stats-bar {
+  background-color: var(--color-accent-light) !important;
+  border-bottom: 2px solid var(--color-accent) !important;
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+
+  .container {
+    color: var(--color-text) !important;
+  }
+
+  span {
+    color: var(--color-text-muted) !important;
+  }
+
+  strong {
+    color: var(--color-accent-dark);
+    font-weight: 700;
+  }
+}
+
+/* ============================================================
+   Cards
+   ============================================================ */
+.card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 600;
+}
+
+.card-footer {
+  background-color: var(--color-surface-alt);
+  border-top: 1px solid var(--color-border);
+}
+
+.card.border-danger {
+  border-color: var(--color-accent) !important;
+
+  .text-danger {
+    color: var(--color-accent-dark) !important;
+  }
+}
+
+/* ============================================================
+   Buttons — amber primary, warm outlines
+   ============================================================ */
+.btn {
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  transition: background-color var(--transition-base), border-color var(--transition-base), color var(--transition-base);
+}
+
+.btn-danger {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+
+  &:hover,
+  &:focus,
+  &:active,
+  &:focus-visible {
+    background-color: var(--color-accent-dark) !important;
+    border-color: var(--color-accent-dark) !important;
+    color: var(--color-text) !important;
+  }
+
+  &:disabled,
+  &.disabled {
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-text);
+    opacity: 0.55;
+  }
+}
+
+.btn-outline-danger {
+  color: var(--color-accent-dark);
+  border-color: var(--color-accent);
+  background-color: transparent;
+
+  &:hover,
+  &:focus,
+  &:active {
+    background-color: var(--color-accent-light) !important;
+    color: var(--color-accent-dark) !important;
+    border-color: var(--color-accent) !important;
+  }
+}
+
+.btn-outline-secondary {
+  color: var(--color-text);
+  border-color: var(--color-border);
+  background-color: transparent;
+
+  &:hover,
+  &:focus,
+  &:active {
+    background-color: var(--color-surface-alt) !important;
+    color: var(--color-text) !important;
+    border-color: var(--color-border-strong) !important;
+  }
+}
+
+.btn-outline-primary {
+  color: var(--color-accent-dark);
+  border-color: var(--color-border);
+  background-color: transparent;
+
+  &:hover,
+  &:focus,
+  &:active {
+    background-color: var(--color-accent-light) !important;
+    color: var(--color-accent-dark) !important;
+    border-color: var(--color-accent) !important;
+  }
+}
+
+.btn-success {
+  background-color: var(--color-success);
+  border-color: var(--color-success);
+  color: #fff;
+
+  &:hover {
+    background-color: #15803d;
+    border-color: #15803d;
+  }
+}
+
+.btn-link {
+  color: var(--color-accent-dark);
+
+  &:hover {
+    color: var(--color-accent);
+  }
+}
+
+/* Spinner inside btn-danger should be dark for contrast */
+.btn-danger .spinner-border {
+  color: var(--color-text);
+}
+
+/* ============================================================
+   Spinners — recolor red-by-default text-danger spinners
+   ============================================================ */
+.spinner-border.text-danger {
+  color: var(--color-accent) !important;
+}
+
+/* ============================================================
+   Badges — warm pill style
+   ============================================================ */
+.badge {
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.32em 0.65em;
+  letter-spacing: 0.01em;
+}
+
+.badge.bg-secondary {
+  background-color: var(--color-surface-alt) !important;
+  color: var(--color-text-muted) !important;
+  border: 1px solid var(--color-border);
+}
+
+.badge.bg-success {
+  background-color: var(--color-success-light) !important;
+  color: #15803d !important;
+  border: 1px solid #bbf7d0;
+}
+
+.badge.bg-danger {
+  background-color: var(--color-danger-light) !important;
+  color: #b91c1c !important;
+  border: 1px solid #fecaca;
+}
+
+.badge.bg-warning {
+  background-color: var(--color-warning-light) !important;
+  color: var(--color-warning) !important;
+  border: 1px solid #fde68a;
+}
+
+.badge.bg-success-subtle {
+  background-color: var(--color-success-light) !important;
+  color: #15803d !important;
+  border-color: #bbf7d0 !important;
+}
+
+.badge.bg-secondary-subtle {
+  background-color: var(--color-surface-alt) !important;
+  color: var(--color-text-muted) !important;
+  border-color: var(--color-border) !important;
+}
+
+/* Short badge (red in template) — keep red but soften */
+.badge.bg-danger.text-white {
+  background-color: var(--color-danger) !important;
+  color: #fff !important;
+  border-color: var(--color-danger) !important;
+}
+
+/* ============================================================
+   Alerts
+   ============================================================ */
+.alert {
+  border-radius: var(--radius-lg);
+  border: 1px solid;
+  padding: 0.85rem 1rem;
+}
+
+.alert-danger {
+  background-color: var(--color-danger-light);
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.alert-info {
+  background-color: var(--color-accent-light);
+  border-color: #fde68a;
+  color: var(--color-accent-dark);
+}
+
+/* ============================================================
+   Tables
+   ============================================================ */
+.table {
+  --bs-table-bg: transparent;
+  color: var(--color-text);
+  margin-bottom: 0;
+}
+
+.table thead.table-dark th,
+.table thead th {
+  background-color: var(--color-surface-alt) !important;
+  color: var(--color-text) !important;
+  border-bottom: 2px solid var(--color-border) !important;
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.75rem 0.85rem;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color var(--transition-base);
+}
+
+.table-hover tbody tr:hover {
+  background-color: var(--color-accent-light) !important;
+}
+
+/* Zebra striping with warm cream */
+.table tbody tr:nth-child(even) {
+  background-color: var(--color-surface-alt);
+}
+
+.table.bg-white {
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.table .link-dark {
+  color: var(--color-text) !important;
+  font-weight: 600;
+
+  &:hover {
+    color: var(--color-accent-dark) !important;
+  }
+}
+
+/* ============================================================
+   Forms
+   ============================================================ */
+.form-control,
+.form-select {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
+
+  &:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-accent-light);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  &::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.7;
+  }
+}
+
+.form-label {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* ============================================================
+   Thumbnails
+   ============================================================ */
 .thumbnail-sm {
   width: 120px;
   height: 68px;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border);
 }
 
 .thumbnail-placeholder {
   width: 120px;
   height: 68px;
-  border-radius: 4px;
-  background-color: #6c757d;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-alt);
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
   font-size: 0.7rem;
 }
 
-.nav-link.active {
-  font-weight: 600;
-  text-decoration: underline;
+/* ============================================================
+   Star rating buttons
+   ============================================================ */
+.video-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+
+  .star-btn {
+    font-size: 1.1rem;
+    line-height: 1;
+    border: none;
+    background: transparent;
+    transition: transform var(--transition-base), color var(--transition-base);
+
+    &:hover:not(:disabled) {
+      transform: scale(1.15);
+    }
+
+    &.text-warning {
+      color: var(--color-accent) !important;
+    }
+
+    &.text-muted {
+      color: var(--color-border-strong) !important;
+    }
+  }
+}
+
+/* ============================================================
+   Bootstrap utility bg overrides
+   ============================================================ */
+.bg-light {
+  background-color: var(--color-surface-alt) !important;
+}
+
+.border-bottom {
+  border-bottom-color: var(--color-border) !important;
+}
+
+.border-light-subtle {
+  border-color: var(--color-border) !important;
+}
+
+/* ============================================================
+   Modal close button
+   ============================================================ */
+.btn-close {
+  filter: grayscale(1) opacity(0.6);
+
+  &:hover {
+    filter: grayscale(1) opacity(1);
+  }
 }

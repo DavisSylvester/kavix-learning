@@ -1,26 +1,31 @@
-import { Elysia } from 'elysia';
-import { cors } from '@elysiajs/cors';
-import { swagger } from '@elysiajs/swagger';
-import { logger } from '../config/logger.mts';
-import { tracePlugin } from './plugins/trace.plugin.mts';
-import { topicsRouter } from './topics/router.mts';
-import { videosRouter } from './videos/router.mts';
+import { Cron } from 'croner';
+import { loadEnv } from '../config/env.mjs';
+import { logger } from '../config/logger.mjs';
+import { buildContainer } from '../container.mjs';
+import { runDailyDigest } from '../jobs/daily-digest.job.mjs';
+import { createApp } from './app.mjs';
 
-const PORT = 3101;
+const env = loadEnv();
+const container = buildContainer(env);
+await container.mongo.connect();
 
-const apiRoutes = new Elysia({ prefix: '/api/v1' })
-  .get('/healthz', () => ({ status: 'ok' }))
-  .use(topicsRouter)
-  .use(videosRouter);
+const app = createApp(container).listen(env.PORT);
+logger.info(`API listening on http://localhost:${env.PORT} (docs at /swagger)`);
 
-const app = new Elysia()
-  .use(cors({ origin: ['http://localhost:4200'] }))
-  .use(swagger({ path: '/docs' }))
-  .use(tracePlugin)   // root-level — hooks fire for every route
-  .use(apiRoutes)
-  .listen(PORT);
+const schedule: Cron | null = env.DIGEST_CRON
+  ? new Cron(env.DIGEST_CRON, { timezone: env.DIGEST_TZ, protect: true }, () => {
+    runDailyDigest(container).catch((err: unknown) => {
+      logger.error('Scheduled digest crashed', { err: err instanceof Error ? err.message : String(err) });
+    });
+  })
+  : null;
+if (schedule) logger.info('Daily digest scheduled', { cron: env.DIGEST_CRON, tz: env.DIGEST_TZ, next: schedule.nextRun()?.toISOString() ?? null });
 
-logger.info(`API server running at http://localhost:${PORT}`);
-logger.info(`Swagger docs at http://localhost:${PORT}/docs`);
-
-export type App = typeof app;
+const shutdown = async (): Promise<void> => {
+  schedule?.stop();
+  await app.stop();
+  await container.mongo.close();
+  process.exit(0);
+};
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());

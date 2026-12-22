@@ -2,12 +2,19 @@
   <h2 class="mb-0 fs-5 fw-semibold">Search Queries</h2>
   <div class="d-flex gap-2">
     <button class="btn btn-sm btn-outline-secondary" (click)="state.loadTopics()">Refresh</button>
-    <button class="btn btn-sm btn-danger" (click)="state.openNewTopicForm()">+ New Topic</button>
+    <button class="btn btn-sm btn-danger" data-testid="new-topic" (click)="state.openNewTopicForm()">+ New Topic</button>
   </div>
 </div>
 
+@if (state.notice(); as msg) {
+  <div class="alert alert-info d-flex justify-content-between" role="status" data-testid="notice">
+    <span>{{ msg }}</span>
+    <button type="button" class="btn-close" aria-label="Dismiss" (click)="state.notice.set(null)"></button>
+  </div>
+}
+
 @if (state.showNewTopicForm()) {
-  <div class="card mb-3 border-danger shadow-sm">
+  <div class="card mb-3 border-danger shadow-sm" data-testid="new-topic-form">
     <div class="card-body py-2 px-3">
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <span class="fw-semibold small text-danger me-1">New Topic</span>
@@ -17,19 +24,48 @@
           class="form-control form-control-sm"
           style="max-width: 260px"
           placeholder="e.g. Agentic AI"
+          aria-label="Topic name"
+          data-testid="topic-name"
           (keyup.enter)="state.saveTopic()"
           (keyup.escape)="state.cancelNewTopic()"
-          autofocus
         />
+        <label class="small text-muted mb-0" for="newMaxAge">Only videos published within</label>
+        <select
+          id="newMaxAge"
+          class="form-select form-select-sm"
+          style="width: 130px"
+          data-testid="topic-max-age"
+          [ngModel]="state.newTopicPreset()"
+          (ngModelChange)="state.newTopicPreset.set($event)"
+        >
+          @for (p of presets; track p.value) {
+            <option [value]="p.value">{{ p.label }}</option>
+          }
+        </select>
+        @if (state.newTopicPreset() === 'custom') {
+          <input
+            type="number"
+            min="1"
+            max="3650"
+            class="form-control form-control-sm"
+            style="width: 90px"
+            placeholder="days"
+            aria-label="Custom number of days"
+            data-testid="topic-max-age-custom"
+            [ngModel]="state.newTopicCustomDays()"
+            (ngModelChange)="state.newTopicCustomDays.set($event)"
+          />
+        }
         <button
           (click)="state.saveTopic()"
           class="btn btn-sm btn-danger"
+          data-testid="save-topic"
           [disabled]="!state.newTopicName().trim() || state.savingTopic()"
         >
           @if (state.savingTopic()) {
             <span class="spinner-border spinner-border-sm me-1" role="status"></span>Saving...
           } @else {
-            Save &amp; Search
+            Create
           }
         </button>
         <button (click)="state.cancelNewTopic()" class="btn btn-sm btn-outline-secondary">Cancel</button>
@@ -51,152 +87,248 @@
 } @else {
   <div class="card shadow-sm">
     @for (topic of state.topics(); track topic.id; let last = $last) {
-      <div
-        class="d-flex align-items-center gap-2 px-3 py-2 user-select-none"
-        [class.border-bottom]="!last || state.isExpanded(topic.id)"
-        style="cursor: pointer; min-height: 48px"
-        (click)="state.toggleExpand(topic.id)"
-      >
-        <span class="text-muted" style="width: 14px; font-size: 0.7rem">
-          {{ state.isExpanded(topic.id) ? '▼' : '▶' }}
-        </span>
-        <div class="flex-grow-1 d-flex align-items-baseline gap-2 overflow-hidden">
-          <span class="fw-semibold text-truncate">{{ topic.name }}</span>
-          <span class="text-muted font-monospace small text-truncate d-none d-sm-inline">{{ topic.slug }}</span>
-        </div>
-        <div class="d-flex align-items-center gap-2 flex-shrink-0" (click)="$event.stopPropagation()">
-          <span class="badge bg-secondary" title="Total videos stored">
-            {{ topic.videoCount }} vid{{ topic.videoCount === 1 ? '' : 's' }}
+      <div class="topic-block" [attr.data-testid]="'topic-' + topic.name" [attr.data-topic-id]="topic.id">
+        <div
+          class="topic-row d-flex align-items-center gap-2 px-3 py-2 user-select-none"
+          [class.border-bottom]="!last || state.isExpanded(topic.id)"
+          style="cursor: pointer; min-height: 48px"
+          (click)="state.toggleExpand(topic.id)"
+        >
+          <span class="text-muted" style="width: 14px; font-size: 0.7rem">
+            {{ state.isExpanded(topic.id) ? '▼' : '▶' }}
           </span>
-          @if (topic.lastRun) {
+          <div class="flex-grow-1 d-flex align-items-baseline gap-2 overflow-hidden">
+            <span class="fw-semibold text-truncate">{{ topic.name }}</span>
+            @if (topic.maxAgeDays !== null) {
+              <span class="badge bg-secondary" title="Only videos published within this many days" data-testid="max-age-badge">
+                within {{ topic.maxAgeDays }}d
+              </span>
+            }
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap justify-content-end" (click)="$event.stopPropagation()">
+            <a
+              class="badge bg-secondary text-decoration-none"
+              title="Show this topic's videos"
+              data-testid="topic-videos-link"
+              routerLink="/videos"
+              [queryParams]="{ topicId: topic.id }"
+            >{{ topic.videoCount }} vid{{ topic.videoCount === 1 ? '' : 's' }}</a>
+
+            @if (state.runFor(topic.id); as run) {
+              <span
+                class="badge"
+                data-testid="run-status"
+                [attr.data-status]="run.status"
+                [class]="run.status === 'success' ? 'bg-success' : run.status === 'running' ? 'bg-warning text-dark' : 'bg-danger'"
+                [title]="run.error ?? ''"
+              >
+                @if (run.status === 'running') {
+                  <span class="spinner-border spinner-border-sm me-1" role="status"></span>Searching...
+                } @else {
+                  {{ run.status }} &middot; {{ run.discoveredCount }} found
+                }
+              </span>
+              @if (run.status === 'success') {
+                <a
+                  class="small"
+                  data-testid="run-videos-link"
+                  routerLink="/videos"
+                  [queryParams]="{ topicId: topic.id }"
+                >View videos</a>
+              }
+            } @else if (topic.lastRun) {
+              <span
+                class="badge"
+                [class]="topic.lastRun.status === 'success' ? 'bg-success' : topic.lastRun.status === 'running' ? 'bg-warning text-dark' : 'bg-danger'"
+                [title]="'Last run: ' + (topic.lastRun.finishedAt ?? topic.lastRun.startedAt)"
+              >
+                {{ topic.lastRun.status }} &middot; {{ topic.lastRun.discoveredCount }} found
+              </span>
+              <span class="text-muted small d-none d-md-inline">
+                {{ topic.lastRun.finishedAt ?? topic.lastRun.startedAt | date:'MMM d, h:mm a' }}
+              </span>
+            } @else {
+              <span class="text-muted small">never run</span>
+            }
+
             <span
               class="badge"
-              [class]="topic.lastRun.status === 'success' ? 'bg-success' :
-                       topic.lastRun.status === 'running' ? 'bg-warning text-dark' : 'bg-danger'"
-              [title]="'Last run: ' + (topic.lastRun.finishedAt ?? topic.lastRun.startedAt)"
+              [class]="topic.isActive ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border'"
             >
-              @if (topic.lastRun.status === 'running') {
-                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-              }
-              {{ topic.lastRun.status }} &middot; {{ topic.lastRun.discoveredCount }} found
+              {{ topic.isActive ? 'active' : 'inactive' }}
             </span>
-            <span class="text-muted small d-none d-md-inline">
-              {{ topic.lastRun.finishedAt ?? topic.lastRun.startedAt | date:'MMM d, h:mm a' }}
-            </span>
-          } @else {
-            <span class="text-muted small">never run</span>
-          }
-          <span
-            class="badge"
-            [class]="topic.isActive ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border'"
-          >
-            {{ topic.isActive ? 'active' : 'inactive' }}
-          </span>
-          @if (state.isSearching(topic.id)) {
-            <span class="badge bg-warning text-dark">
-              <span class="spinner-border spinner-border-sm me-1" role="status"></span>Starting...
-            </span>
-          } @else {
+
             <button
               class="btn btn-sm btn-outline-danger py-0 px-2"
               style="font-size: 0.75rem"
-              title="Run search now"
+              data-testid="search-now"
+              title="Search YouTube now"
+              [disabled]="state.isSearching(topic.id)"
               (click)="state.runSearch(topic.id)"
             >
-              &#9654; Run
+              &#9654; Search now
             </button>
-          }
-          <button
-            class="btn btn-sm btn-outline-secondary py-0 px-2"
-            style="font-size: 0.75rem"
-            title="Add a query"
-            (click)="state.startAdd(topic.id)"
-          >
-            + Query
-          </button>
+            <button
+              class="btn btn-sm btn-outline-secondary py-0 px-2"
+              style="font-size: 0.75rem"
+              data-testid="add-query"
+              title="Add a query"
+              (click)="state.startAdd(topic.id)"
+            >
+              + Query
+            </button>
+            <button
+              class="btn btn-sm btn-outline-secondary py-0 px-2"
+              style="font-size: 0.75rem"
+              data-testid="edit-topic"
+              (click)="state.startEditTopic(topic)"
+            >Edit</button>
+            <button
+              class="btn btn-sm btn-outline-danger py-0 px-2"
+              style="font-size: 0.75rem"
+              data-testid="delete-topic"
+              title="Delete topic"
+              (click)="state.deleteTopic(topic)"
+            >&#x00D7;</button>
+          </div>
         </div>
-      </div>
 
-      @if (state.isExpanded(topic.id)) {
-        <div class="bg-light border-bottom px-3 py-2">
-          @if (topic.queries.length === 0 && state.addingToTopicId() !== topic.id) {
-            <p class="text-muted small fst-italic mb-0 py-1">No queries yet. Click + Query to add one.</p>
-          }
-          @for (query of topic.queries; track query.id) {
-            @if (state.editingQueryId() === query.id) {
-              <div class="d-flex align-items-center gap-2 py-1 flex-wrap">
+        @if (state.editingTopicId() === topic.id) {
+          <div class="bg-light border-bottom px-3 py-2 d-flex align-items-center gap-2 flex-wrap" data-testid="edit-topic-form">
+            <input
+              class="form-control form-control-sm"
+              style="max-width: 260px"
+              aria-label="Topic name"
+              [ngModel]="state.editTopicName()"
+              (ngModelChange)="state.editTopicName.set($event)"
+              (keyup.enter)="state.saveEditTopic()"
+              (keyup.escape)="state.cancelEditTopic()"
+            />
+            <div class="form-check form-switch mb-0">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                [id]="'active-' + topic.id"
+                [ngModel]="state.editTopicActive()"
+                (ngModelChange)="state.editTopicActive.set($event)"
+              />
+              <label class="form-check-label small" [for]="'active-' + topic.id">Active</label>
+            </div>
+            <label class="small text-muted mb-0">Published within</label>
+            <select
+              class="form-select form-select-sm"
+              style="width: 130px"
+              [ngModel]="state.editTopicPreset()"
+              (ngModelChange)="state.editTopicPreset.set($event)"
+            >
+              @for (p of presets; track p.value) {
+                <option [value]="p.value">{{ p.label }}</option>
+              }
+            </select>
+            @if (state.editTopicPreset() === 'custom') {
+              <input
+                type="number"
+                min="1"
+                max="3650"
+                class="form-control form-control-sm"
+                style="width: 90px"
+                aria-label="Custom number of days"
+                [ngModel]="state.editTopicCustomDays()"
+                (ngModelChange)="state.editTopicCustomDays.set($event)"
+              />
+            }
+            <button class="btn btn-sm btn-success" (click)="state.saveEditTopic()" [disabled]="!state.editTopicName().trim()">Save</button>
+            <button class="btn btn-sm btn-outline-secondary" (click)="state.cancelEditTopic()">Cancel</button>
+          </div>
+        }
+
+        @if (state.isExpanded(topic.id)) {
+          <div class="bg-light border-bottom px-3 py-2">
+            @if (topic.queries.length === 0 && state.addingToTopicId() !== topic.id) {
+              <p class="text-muted small fst-italic mb-0 py-1">No queries yet. Click + Query to add one.</p>
+            }
+            @for (query of topic.queries; track query.id) {
+              @if (state.editingQueryId() === query.id) {
+                <div class="d-flex align-items-center gap-2 py-1 flex-wrap">
+                  <input
+                    [ngModel]="state.editQueryText()"
+                    (ngModelChange)="state.editQueryText.set($event)"
+                    class="form-control form-control-sm"
+                    style="max-width: 320px"
+                    placeholder="Query text..."
+                    aria-label="Query text"
+                    (keyup.enter)="state.saveEdit()"
+                    (keyup.escape)="state.cancelEdit()"
+                  />
+                  <input
+                    type="number"
+                    [ngModel]="state.editQueryPriority()"
+                    (ngModelChange)="state.editQueryPriority.set($event)"
+                    class="form-control form-control-sm"
+                    style="width: 72px"
+                    min="1" max="10"
+                    title="Priority"
+                    aria-label="Priority"
+                  />
+                  <button (click)="state.saveEdit()" class="btn btn-sm btn-success" [disabled]="!state.editQueryText().trim()">Save</button>
+                  <button (click)="state.cancelEdit()" class="btn btn-sm btn-outline-secondary">Cancel</button>
+                </div>
+              } @else {
+                <div class="d-flex align-items-center gap-2 py-1 border-bottom border-light-subtle" data-testid="query-row">
+                  <span class="badge bg-secondary-subtle text-secondary border" style="font-size: 0.65rem">P{{ query.priority }}</span>
+                  <span
+                    class="flex-grow-1 small"
+                    data-testid="query-text"
+                    [class.text-muted]="!query.isActive"
+                    [class.text-decoration-line-through]="!query.isActive"
+                  >{{ query.queryText }}</span>
+                  @if (!query.isActive) {
+                    <span class="badge bg-warning text-dark" style="font-size: 0.65rem">paused</span>
+                  }
+                  <div class="d-flex gap-1 flex-shrink-0">
+                    <button
+                      (click)="state.toggleQuery(query)"
+                      class="btn btn-sm btn-outline-secondary py-0 px-1"
+                      style="font-size: 0.7rem"
+                      [title]="query.isActive ? 'Pause' : 'Enable'"
+                    >{{ query.isActive ? '&#9208;' : '&#9654;' }}</button>
+                    <button (click)="state.startEdit(query)" class="btn btn-sm btn-outline-primary py-0 px-1" style="font-size: 0.7rem">Edit</button>
+                    <button (click)="state.deleteQuery(query.id)" class="btn btn-sm btn-outline-danger py-0 px-1" style="font-size: 0.7rem">&#x00D7;</button>
+                  </div>
+                </div>
+              }
+            }
+            @if (state.addingToTopicId() === topic.id) {
+              <div class="d-flex align-items-center gap-2 pt-2 flex-wrap" data-testid="add-query-form">
                 <input
-                  [ngModel]="state.editQueryText()"
-                  (ngModelChange)="state.editQueryText.set($event)"
+                  [ngModel]="state.newQueryText()"
+                  (ngModelChange)="state.newQueryText.set($event)"
                   class="form-control form-control-sm"
                   style="max-width: 320px"
-                  placeholder="Query text..."
-                  (keyup.enter)="state.saveEdit()"
-                  (keyup.escape)="state.cancelEdit()"
+                  placeholder="e.g. agentic AI LangGraph tutorial"
+                  aria-label="Query text"
+                  data-testid="query-input"
+                  (keyup.enter)="state.addQuery(topic.id)"
+                  (keyup.escape)="state.cancelAdd()"
                 />
                 <input
                   type="number"
-                  [ngModel]="state.editQueryPriority()"
-                  (ngModelChange)="state.editQueryPriority.set($event)"
+                  [ngModel]="state.newQueryPriority()"
+                  (ngModelChange)="state.newQueryPriority.set($event)"
                   class="form-control form-control-sm"
                   style="width: 72px"
                   min="1" max="10"
                   title="Priority"
+                  aria-label="Priority"
                 />
-                <button (click)="state.saveEdit()" class="btn btn-sm btn-success" [disabled]="!state.editQueryText().trim()">Save</button>
-                <button (click)="state.cancelEdit()" class="btn btn-sm btn-outline-secondary">Cancel</button>
-              </div>
-            } @else {
-              <div class="d-flex align-items-center gap-2 py-1 border-bottom border-light-subtle">
-                <span class="badge bg-secondary-subtle text-secondary border" style="font-size: 0.65rem">P{{ query.priority }}</span>
-                <span
-                  class="flex-grow-1 small"
-                  [class.text-muted]="!query.isActive"
-                  [class.text-decoration-line-through]="!query.isActive"
-                >{{ query.queryText }}</span>
-                @if (!query.isActive) {
-                  <span class="badge bg-warning text-dark" style="font-size: 0.65rem">paused</span>
-                }
-                <div class="d-flex gap-1 flex-shrink-0">
-                  <button
-                    (click)="state.toggleQuery(query)"
-                    class="btn btn-sm btn-outline-secondary py-0 px-1"
-                    style="font-size: 0.7rem"
-                    [title]="query.isActive ? 'Pause' : 'Enable'"
-                  >{{ query.isActive ? '&#9208;' : '&#9654;' }}</button>
-                  <button (click)="state.startEdit(query)" class="btn btn-sm btn-outline-primary py-0 px-1" style="font-size: 0.7rem">Edit</button>
-                  <button (click)="state.deleteQuery(query.id)" class="btn btn-sm btn-outline-danger py-0 px-1" style="font-size: 0.7rem">&#x00D7;</button>
-                </div>
+                <button (click)="state.addQuery(topic.id)" class="btn btn-sm btn-danger" data-testid="save-query" [disabled]="!state.newQueryText().trim()">Add</button>
+                <button (click)="state.cancelAdd()" class="btn btn-sm btn-outline-secondary">Cancel</button>
               </div>
             }
-          }
-          @if (state.addingToTopicId() === topic.id) {
-            <div class="d-flex align-items-center gap-2 pt-2 flex-wrap">
-              <input
-                [ngModel]="state.newQueryText()"
-                (ngModelChange)="state.newQueryText.set($event)"
-                class="form-control form-control-sm"
-                style="max-width: 320px"
-                placeholder="e.g. agentic AI LangGraph tutorial"
-                (keyup.enter)="state.addQuery(topic.id)"
-                (keyup.escape)="state.cancelAdd()"
-                autofocus
-              />
-              <input
-                type="number"
-                [ngModel]="state.newQueryPriority()"
-                (ngModelChange)="state.newQueryPriority.set($event)"
-                class="form-control form-control-sm"
-                style="width: 72px"
-                min="1" max="10"
-                title="Priority"
-              />
-              <button (click)="state.addQuery(topic.id)" class="btn btn-sm btn-danger" [disabled]="!state.newQueryText().trim()">Add</button>
-              <button (click)="state.cancelAdd()" class="btn btn-sm btn-outline-secondary">Cancel</button>
-            </div>
-          }
-        </div>
-      }
+          </div>
+        }
+      </div>
     }
   </div>
 }

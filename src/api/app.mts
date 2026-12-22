@@ -1,0 +1,70 @@
+import { Elysia, t } from 'elysia';
+import { cors } from '@elysiajs/cors';
+import { openapi } from '@elysiajs/openapi';
+import type { Container } from '../container.mjs';
+import { tracePlugin } from './plugins/trace.plugin.mjs';
+import { topicsRoutes } from './routes/topics.routes.mjs';
+import { videosRoutes } from './routes/videos.routes.mjs';
+import { runsRoutes } from './routes/runs.routes.mjs';
+import { queueRoutes } from './routes/queue.routes.mjs';
+import { blocksRoutes } from './routes/blocks.routes.mjs';
+import { digestRoutes } from './routes/digest.routes.mjs';
+import { youtubeRoutes } from './routes/youtube.routes.mjs';
+import { oauthRoutes } from './routes/oauth.routes.mjs';
+import { logger } from '../config/logger.mjs';
+import { NotConnectedError, RepositoryError } from '../errors/index.mjs';
+
+/** Builds the HTTP app from an already-built container. Every /v1 route requires an Auth0 token. */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- the app type is inferred from the Elysia chain (exported as App for typed clients); spelling it out is not practical.
+export function createApp(c: Container) {
+  const v1 = new Elysia({ prefix: '/v1' })
+    .use(topicsRoutes(c.topics, c.verifier))
+    .use(videosRoutes(c.videos, c.ratings, c.verifier))
+    .use(runsRoutes(c.runs, c.stats, c.verifier))
+    .use(queueRoutes(c.queue, c.verifier))
+    .use(blocksRoutes(c.blocks, c.verifier))
+    .use(digestRoutes(c.digest, c.verifier))
+    .use(youtubeRoutes(c.account, c.subscriptionRunner, c.verifier));
+
+  return new Elysia()
+    .use(cors({ origin: c.env.CORS_ORIGINS.split(',').map((o) => o.trim()), allowedHeaders: ['authorization', 'content-type', 'x-trace-id'] }))
+    .use(openapi({
+      path: '/swagger',
+      documentation: {
+        info: { title: 'YouTube Daily Digest API', version: '2.0.0' },
+        components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
+        security: [{ bearer: [] }],
+      },
+    }))
+    .use(tracePlugin)
+    .onError(({ error, code, status }) => {
+      if (code === 'VALIDATION') return status(400, { error: 'Bad Request', message: error.message });
+      if (error instanceof NotConnectedError) return status(409, { error: 'YouTube is not connected' });
+      if (error instanceof RepositoryError) return status(503, { error: 'Database unavailable' });
+      if (code === 'NOT_FOUND') return status(404, { error: 'Not Found' });
+      logger.error('Unhandled error', { err: error instanceof Error ? error.message : String(error) });
+      return status(500, { error: 'Internal Server Error' });
+    })
+    .get('/', ({ redirect }) => redirect('/swagger'))
+    .get('/health', () => ({ status: 'ok' }), { detail: { tags: ['Health'], summary: 'Liveness' } })
+    .get('/ready', async ({ status }) => ((await c.mongo.ping()) ? { status: 'ready', db: 'ok' } : status(503, { status: 'not-ready', db: 'failed' })), {
+      detail: { tags: ['Health'], summary: 'Readiness (MongoDB reachable)' },
+    })
+    .get('/rate', async ({ query, set, status }) => {
+      const rating = Number(query.r);
+      set.headers['content-type'] = 'text/html; charset=utf-8';
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !c.links.verify(query.v, query.t, rating, query.s)) {
+        return status(400, '<p>This rating link is not valid.</p>');
+      }
+      const saved = await c.ratings.submit(query.v, rating, query.t || null, null, null);
+      if (!saved) return status(404, '<p>That video is no longer in your digest.</p>');
+      return `<p>Thanks, rated ${rating}/5.</p><p><a href="${c.env.WEB_BASE_URL}">Open YouTube Digest</a></p>`;
+    }, {
+      query: t.Object({ v: t.String(), t: t.String(), r: t.String(), s: t.String() }),
+      detail: { tags: ['Ratings'], summary: 'One-click rating from a digest email (HMAC-signed link, no sign-in)' },
+    })
+    .use(oauthRoutes(c.account))
+    .use(v1);
+}
+
+export type App = ReturnType<typeof createApp>;

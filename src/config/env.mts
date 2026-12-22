@@ -1,0 +1,66 @@
+import { Type, type Static } from '@sinclair/typebox';
+import { Value } from '@sinclair/typebox/value';
+
+export const EnvSchema = Type.Object({
+  NODE_ENV: Type.Union([Type.Literal('development'), Type.Literal('production'), Type.Literal('test')], {
+    default: 'development',
+  }),
+  LOG_LEVEL: Type.String({ default: 'info' }),
+  PORT: Type.Number({ default: 3101 }),
+  CORS_ORIGINS: Type.String({ default: 'http://localhost:4200' }),
+
+  MONGO_URI: Type.String({ default: 'mongodb://127.0.0.1:27027' }),
+  MONGO_DB: Type.String({ default: 'youtube-daily-digest' }),
+
+  YOUTUBE_API_KEY: Type.String({ default: '' }),
+
+  /** Local AI server (llama.cpp `llama-server` / any OpenAI-compatible `/v1` server). Tried first. */
+  LOCAL_AI_BASE_URL: Type.String({ default: 'http://127.0.0.1:11434' }),
+  /** Model id on the local server; empty = first model the server lists. */
+  LOCAL_AI_MODEL: Type.String({ default: '' }),
+  LOCAL_AI_TIMEOUT_MS: Type.Number({ default: 120000 }),
+  /** `claude` = use Claude when the local server can't be reached; `none` = never. */
+  RANKER_FALLBACK: Type.Union([Type.Literal('claude'), Type.Literal('none')], { default: 'claude' }),
+  CLAUDE_MODEL: Type.String({ default: 'claude-opus-5-5' }),
+
+  AUTH0_DOMAIN: Type.String({ default: 'auth-mgmt-it.us.auth0.com' }),
+  AUTH0_AUDIENCE: Type.String({ default: 'https://api.youtube-digest.local' }),
+
+  RESEND_API_KEY: Type.String({ default: '' }),
+  EMAIL_FROM: Type.String({ default: '' }),
+  EMAIL_TO: Type.String({ default: '' }),
+  APP_BASE_URL: Type.String({ default: 'http://localhost:3101' }),
+  WEB_BASE_URL: Type.String({ default: 'http://localhost:4200' }),
+  /** HMAC secret for the one-click rating links in digest emails. Empty = links disabled. */
+  RATING_LINK_SECRET: Type.String({ default: '' }),
+
+  TELEGRAM_BOT_TOKEN: Type.String({ default: '' }),
+  TELEGRAM_CHAT_ID: Type.String({ default: '' }),
+
+  /** Google OAuth client for the YouTube subscriptions source (Data API, user consent). */
+  GOOGLE_CLIENT_ID: Type.String({ default: '' }),
+  GOOGLE_CLIENT_SECRET: Type.String({ default: '' }),
+  GOOGLE_REDIRECT_URI: Type.String({ default: 'http://localhost:3101/oauth/google/callback' }),
+
+  /** Daily digest schedule (cron, in DIGEST_TZ). Empty = no in-process schedule. */
+  DIGEST_CRON: Type.String({ default: '' }),
+  DIGEST_TZ: Type.String({ default: 'America/Chicago' }),
+});
+
+export type AppEnv = Static<typeof EnvSchema>;
+
+/** Read and validate configuration. Unknown keys are ignored; numbers are converted from strings. */
+export function loadEnv(source: Record<string, string | undefined> = Bun.env): AppEnv {
+  const legacy: Record<string, string | undefined> = {
+    // Older .env files used OLLAMA_* for the local AI server.
+    LOCAL_AI_BASE_URL: source['LOCAL_AI_BASE_URL'] ?? source['OLLAMA_BASE_URL'],
+  };
+  const merged: Record<string, unknown> = {};
+  for (const key of Object.keys(EnvSchema.properties)) {
+    const value = legacy[key] ?? source[key];
+    if (value !== undefined && value !== '') {
+      merged[key] = value;
+    }
+  }
+  return Value.Parse(EnvSchema, merged);
+}

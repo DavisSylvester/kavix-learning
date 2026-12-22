@@ -1,61 +1,228 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import type { Topic, TopicQuery, VideosResponse } from '../models';
+import type {
+  BlockType,
+  IBlockEntry,
+  IDigest,
+  IMe,
+  IPlaylistResult,
+  IQueueItem,
+  IRating,
+  IRatingsResponse,
+  IRun,
+  IRunVideosResponse,
+  IRunsResponse,
+  ISearchStarted,
+  IStats,
+  ISubscriptionStatus,
+  ISuccess,
+  ITopic,
+  ITopicPatch,
+  ITopicQuery,
+  ITopicsResponse,
+  IVideoQuery,
+  IVideosResponse,
+} from '../interfaces';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
-  private readonly http = inject(HttpClient);
-  private readonly base = '/api/v1';
+  private readonly http: HttpClient = inject(HttpClient);
+  private readonly base: string = '/v1';
 
-  getTopics(): Observable<Topic[]> {
-    return this.http.get<Topic[]>(`${this.base}/topics`);
+  // ── Me / status ────────────────────────────────────────────────────────────
+  public getMe(): Observable<IMe> {
+    return this.http.get<IMe>(`${this.base}/me`);
   }
 
-  createTopic(name: string): Observable<Omit<Topic, 'queries' | 'videoCount'>> {
-    return this.http.post<Omit<Topic, 'queries' | 'videoCount'>>(`${this.base}/topics`, { name });
+  /** Public readiness probe (no token). */
+  public getReady(): Observable<{ status: string; db?: string }> {
+    return this.http.get<{ status: string; db?: string }>('/ready');
   }
 
-  searchTopic(topicId: number): Observable<{ started: boolean; topicId: number }> {
-    return this.http.post<{ started: boolean; topicId: number }>(
-      `${this.base}/topics/${topicId}/search`,
-      {},
-    );
+  public getStats(): Observable<IStats> {
+    return this.http.get<IStats>(`${this.base}/stats`);
   }
 
-  addQuery(topicId: number, queryText: string, priority: number): Observable<TopicQuery> {
-    return this.http.post<TopicQuery>(`${this.base}/topics/${topicId}/queries`, {
+  // ── Topics & queries ───────────────────────────────────────────────────────
+  public getTopics(): Observable<ITopicsResponse> {
+    return this.http.get<ITopicsResponse>(`${this.base}/topics`);
+  }
+
+  public createTopic(name: string, maxAgeDays: number | null): Observable<ITopic> {
+    const body: { name: string; maxAgeDays?: number } = { name };
+    if (maxAgeDays !== null) body.maxAgeDays = maxAgeDays;
+    return this.http.post<ITopic>(`${this.base}/topics`, body);
+  }
+
+  public updateTopic(topicId: string, patch: ITopicPatch): Observable<ITopic> {
+    return this.http.patch<ITopic>(`${this.base}/topics/${topicId}`, patch);
+  }
+
+  public deleteTopic(topicId: string): Observable<{ success: boolean; deletedId: string }> {
+    return this.http.delete<{ success: boolean; deletedId: string }>(`${this.base}/topics/${topicId}`);
+  }
+
+  public searchTopic(topicId: string): Observable<ISearchStarted> {
+    return this.http.post<ISearchStarted>(`${this.base}/topics/${topicId}/search`, {});
+  }
+
+  public addQuery(topicId: string, queryText: string, priority: number): Observable<ITopicQuery> {
+    return this.http.post<ITopicQuery>(`${this.base}/topics/${topicId}/queries`, {
       queryText,
       priority,
     });
   }
 
-  updateQuery(queryId: number, queryText: string, priority: number): Observable<TopicQuery> {
-    return this.http.put<TopicQuery>(`${this.base}/queries/${queryId}`, { queryText, priority });
+  public updateQuery(queryId: string, queryText: string, priority: number): Observable<ITopicQuery> {
+    return this.http.put<ITopicQuery>(`${this.base}/queries/${queryId}`, { queryText, priority });
   }
 
-  deleteQuery(queryId: number): Observable<{ success: boolean }> {
-    return this.http.delete<{ success: boolean }>(`${this.base}/queries/${queryId}`);
+  public deleteQuery(queryId: string): Observable<ISuccess> {
+    return this.http.delete<ISuccess>(`${this.base}/queries/${queryId}`);
   }
 
-  toggleQuery(queryId: number, isActive: number): Observable<TopicQuery> {
-    return this.http.patch<TopicQuery>(`${this.base}/queries/${queryId}/toggle`, { isActive });
+  public toggleQuery(queryId: string, isActive: boolean): Observable<ITopicQuery> {
+    return this.http.patch<ITopicQuery>(`${this.base}/queries/${queryId}/toggle`, { isActive });
   }
 
-  deleteVideo(videoId: string, reason: string): Observable<{ success: boolean; deletedVideoId: string }> {
+  // ── Videos & ratings ───────────────────────────────────────────────────────
+  public getVideos(q: IVideoQuery): Observable<IVideosResponse> {
+    let params: HttpParams = new HttpParams()
+      .set('page', String(q.page))
+      .set('pageSize', String(q.pageSize))
+      .set('englishOnly', String(q.englishOnly));
+    if (q.date) params = params.set('date', q.date);
+    if (q.isShort !== undefined) params = params.set('isShort', String(q.isShort));
+    if (q.topicId) params = params.set('topicId', q.topicId);
+    if (q.source) params = params.set('source', q.source);
+    if (q.category) params = params.set('category', q.category);
+    if (q.publishedWithinDays !== undefined) {
+      params = params.set('publishedWithinDays', String(q.publishedWithinDays));
+    }
+    return this.http.get<IVideosResponse>(`${this.base}/videos`, { params });
+  }
+
+  public getCategories(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.base}/videos/categories`);
+  }
+
+  public setCategory(
+    videoId: string,
+    parentCategory: string,
+    subCategory: string | null,
+  ): Observable<ISuccess> {
+    return this.http.patch<ISuccess>(`${this.base}/videos/${encodeURIComponent(videoId)}/category`, {
+      parentCategory,
+      subCategory,
+    });
+  }
+
+  public setShort(videoId: string, isShort: boolean): Observable<ISuccess> {
+    return this.http.patch<ISuccess>(`${this.base}/videos/${encodeURIComponent(videoId)}/short`, {
+      isShort,
+    });
+  }
+
+  public deleteVideo(videoId: string): Observable<{ success: boolean; deletedVideoId: string }> {
     return this.http.delete<{ success: boolean; deletedVideoId: string }>(
       `${this.base}/videos/${encodeURIComponent(videoId)}`,
-      { body: { reason } },
     );
   }
 
-  getVideos(page = 1, pageSize = 50, date?: string, englishOnly = true): Observable<VideosResponse> {
-    const params: Record<string, string> = {
-      page: String(page),
-      pageSize: String(pageSize),
-      englishOnly: String(englishOnly),
-    };
-    if (date) params['date'] = date;
-    return this.http.get<VideosResponse>(`${this.base}/videos`, { params });
+  public submitRating(videoId: string, rating: number, topicId?: string | null): Observable<IRating> {
+    const body: { videoId: string; rating: number; topicId?: string } = { videoId, rating };
+    if (topicId) body.topicId = topicId;
+    return this.http.post<IRating>(`${this.base}/ratings`, body);
+  }
+
+  public getVideoRatings(videoId: string): Observable<IRatingsResponse> {
+    return this.http.get<IRatingsResponse>(`${this.base}/videos/${encodeURIComponent(videoId)}/ratings`);
+  }
+
+  // ── Runs ───────────────────────────────────────────────────────────────────
+  public getRuns(
+    params: { topicId?: string; status?: string; page?: number; pageSize?: number } = {},
+  ): Observable<IRunsResponse> {
+    let p: HttpParams = new HttpParams();
+    if (params.topicId) p = p.set('topicId', params.topicId);
+    if (params.status) p = p.set('status', params.status);
+    if (params.page !== undefined) p = p.set('page', String(params.page));
+    if (params.pageSize !== undefined) p = p.set('pageSize', String(params.pageSize));
+    return this.http.get<IRunsResponse>(`${this.base}/runs`, { params: p });
+  }
+
+  public getRun(id: string): Observable<IRun> {
+    return this.http.get<IRun>(`${this.base}/runs/${id}`);
+  }
+
+  public getRunVideos(runId: string): Observable<IRunVideosResponse> {
+    return this.http.get<IRunVideosResponse>(`${this.base}/runs/${runId}/videos`);
+  }
+
+  // ── Queue ──────────────────────────────────────────────────────────────────
+  public getQueue(): Observable<IQueueItem[]> {
+    return this.http.get<IQueueItem[]>(`${this.base}/queue`);
+  }
+
+  public addToQueue(videoId: string): Observable<IQueueItem> {
+    return this.http.post<IQueueItem>(`${this.base}/queue`, { videoId });
+  }
+
+  public reorderQueue(videoIds: string[]): Observable<IQueueItem[]> {
+    return this.http.put<IQueueItem[]>(`${this.base}/queue/order`, { videoIds });
+  }
+
+  public removeFromQueue(videoId: string): Observable<ISuccess> {
+    return this.http.delete<ISuccess>(`${this.base}/queue/${encodeURIComponent(videoId)}`);
+  }
+
+  public clearQueue(): Observable<{ removed: number }> {
+    return this.http.delete<{ removed: number }>(`${this.base}/queue`);
+  }
+
+  public createPlaylist(title?: string): Observable<IPlaylistResult> {
+    return this.http.post<IPlaylistResult>(`${this.base}/queue/playlist`, title ? { title } : {});
+  }
+
+  // ── Curation ───────────────────────────────────────────────────────────────
+  public getBlocks(): Observable<IBlockEntry[]> {
+    return this.http.get<IBlockEntry[]>(`${this.base}/blocks`);
+  }
+
+  public addBlock(type: BlockType, id: string, title: string | null): Observable<ISuccess> {
+    return this.http.post<ISuccess>(`${this.base}/blocks`, { type, id, title });
+  }
+
+  public removeBlock(type: BlockType, id: string): Observable<ISuccess> {
+    return this.http.delete<ISuccess>(
+      `${this.base}/blocks/${type}/${encodeURIComponent(id)}`,
+    );
+  }
+
+  // ── Subscriptions & digest ─────────────────────────────────────────────────
+  public getSubscriptionStatus(): Observable<ISubscriptionStatus> {
+    return this.http.get<ISubscriptionStatus>(`${this.base}/subscriptions/status`);
+  }
+
+  public connectSubscriptions(): Observable<{ authUrl: string }> {
+    return this.http.post<{ authUrl: string }>(`${this.base}/subscriptions/connect`, {});
+  }
+
+  public runSubscriptions(): Observable<{ runId: string }> {
+    return this.http.post<{ runId: string }>(`${this.base}/subscriptions/run`, {});
+  }
+
+  public unsubscribeChannel(channelId: string): Observable<ISuccess> {
+    return this.http.post<ISuccess>(
+      `${this.base}/channels/${encodeURIComponent(channelId)}/unsubscribe`,
+      {},
+    );
+  }
+
+  public getLatestDigest(source?: 'topic' | 'subscription'): Observable<IDigest> {
+    let params: HttpParams = new HttpParams();
+    if (source) params = params.set('source', source);
+    return this.http.get<IDigest>(`${this.base}/digest/latest`, { params });
   }
 }

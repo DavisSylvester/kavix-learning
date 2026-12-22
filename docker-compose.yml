@@ -1,0 +1,19 @@
+name: youtube-digest
+
+services:
+  mongo:
+    image: mongo:8
+    container_name: youtube-digest-mongo
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:27027:27017'
+    volumes:
+      - youtube-digest-mongo:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.adminCommand("ping").ok']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  youtube-digest-mongo:

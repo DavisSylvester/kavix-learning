@@ -1,5 +1,15 @@
 {
-  "/api": {
+  "/v1": {
+    "target": "http://localhost:3101",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/ready": {
+    "target": "http://localhost:3101",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/health": {
     "target": "http://localhost:3101",
     "secure": false,
     "changeOrigin": true

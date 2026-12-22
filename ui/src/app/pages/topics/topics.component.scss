@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+/* Topic row inside the list card */
+.topic-row {
+  position: relative;
+  transition: background-color 150ms ease, border-left-color 150ms ease;
+  border-left: 4px solid transparent;
+
+  &:hover {
+    background-color: var(--color-surface-alt);
+    border-left-color: var(--color-accent);
+  }
+}
+
+/* Expanded query area */
+.bg-light {
+  background-color: var(--color-surface-alt) !important;
+}
+
+/* Priority badge tighter style */
+.badge.bg-secondary-subtle {
+  font-variant-numeric: tabular-nums;
+}

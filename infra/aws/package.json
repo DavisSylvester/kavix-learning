@@ -1,0 +1,23 @@
+{
+  "name": "youtube-digest-infra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AWS CDK infrastructure for youtube-daily-digest",
+  "scripts": {
+    "cdk": "cdk",
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth --profile dsylvesteriii",
+    "diff": "cdk diff --profile dsylvesteriii",
+    "deploy": "cdk deploy --profile dsylvesteriii"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "aws-cdk": "latest",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "latest",
+    "constructs": "^10.4.0"
+  }
+}

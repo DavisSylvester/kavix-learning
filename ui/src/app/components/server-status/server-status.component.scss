@@ -1,0 +1,32 @@
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+
+.status-chip--ready .status-dot {
+  background: var(--color-success);
+}
+
+.status-chip--down {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.status-chip--down .status-dot {
+  background: var(--color-danger);
+}

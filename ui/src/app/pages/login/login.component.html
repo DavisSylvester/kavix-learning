@@ -1,0 +1,14 @@
+<div class="login-card card">
+  <div class="card-body text-center p-4">
+    <h1 class="h3 mb-2">YouTube Daily Digest</h1>
+    <p class="text-muted mb-4">
+      Your topics, ranked videos and watch queue. Sign in with email or Google to continue.
+    </p>
+
+    @if (authError.message(); as msg) {
+      <div class="alert alert-danger text-start" role="alert" data-testid="auth-error">{{ msg }}</div>
+    }
+
+    <button class="btn btn-danger btn-lg w-100" data-testid="sign-in" (click)="signIn()">Sign in</button>
+  </div>
+</div>

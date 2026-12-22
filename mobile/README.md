@@ -1,17 +1,68 @@
-# youtube_daily_digest
+# YouTube Daily Digest (mobile)
 
-A new Flutter project.
+Flutter app (Riverpod, Dio, go_router) at feature parity with the web UI: topics, videos, server-backed
+queue, in-app YouTube player, runs, stats, blocks, digest and subscriptions. Backend contract:
+`docs/api-v2.md`. Not a Bun workspace (no `package.json`).
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```bash
+cd mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3101
+```
 
-A few resources to get you started if this is your first Flutter project:
+| dart-define | Default | Notes |
+|-------------|---------|-------|
+| `API_BASE_URL` | `http://10.0.2.2:3101` | API origin without `/v1`. `10.0.2.2` is the Android emulator alias for the host machine. On a physical device use the host LAN IP (and add it to the debug network security config) or an HTTPS URL. |
+| `AUTH0_DOMAIN` | `auth-mgmt-it.us.auth0.com` | Public tenant domain. |
+| `AUTH0_CLIENT_ID` | `gZ9YYmEUV7r0dIVc4NWJyFcytGky2s5O` | Native app, PKCE, **no client secret**. |
+| `AUTH0_AUDIENCE` | `https://api.youtube-digest.local` | The Auth0 API identifier; backend verifies the JWT against it. |
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Start the backend first (`bun run dev` in the repo root, port 3101). The Online/Offline chip in the app bars
+reflects `GET /ready`.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Build
+
+```bash
+flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3101
+# -> build/app/outputs/flutter-apk/app-debug.apk
+flutter build apk --release --dart-define=API_BASE_URL=https://your-api.example.com
+```
+
+Cleartext HTTP is allowed only in debug/profile builds and only for `10.0.2.2`, `localhost` and `127.0.0.1`
+(`android/app/src/{debug,profile}/res/xml/network_security_config.xml`). Release builds are HTTPS-only
+(`android/app/src/main/res/xml/network_security_config.xml`).
+
+## Auth0 setup
+
+- Application type **Native**, Authorization Code + PKCE, no secret. Custom scheme `ytdigest`.
+- Allowed Callback and Logout URL:
+  `ytdigest://auth-mgmt-it.us.auth0.com/android/com.davisylvester.youtube_daily_digest/callback`
+- `android/app/build.gradle.kts` sets `manifestPlaceholders` `auth0Domain` / `auth0Scheme`; `minSdk` is 26
+  (required by `auth0_flutter`).
+- Scopes `openid profile email offline_access` so the credentials manager can refresh silently. The Dio
+  interceptor attaches `Authorization: Bearer <access token>`; on a 401 it forces one refresh and replays the
+  request, and if that fails the user is sent to the sign-in screen.
+- iOS is not configured (builds run on the LAN Mac mini; add the iOS bundle id callback in Auth0 first).
+
+## Player
+
+Uses `youtube_player_iframe` (official IFrame Player API). One player instance is docked as a mini player above
+the bottom navigation and expands to a full-screen `PlayerScreen` (landscape capable). Playback follows the
+server queue and auto-advances on `ended`. Per YouTube terms there is no background/screen-off playback and no
+ad removal; some videos disallow embedding, use "Open in YouTube" for those.
+
+## Tests
+
+```bash
+flutter analyze
+flutter test
+```
+
+Covers the auth interceptor (401 -> refresh once), queue reorder and auto-advance logic, video filter to query
+mapping, model JSON parsing, run polling and the auth redirect. No network is used.
+
+## Layout
+
+`lib/core` (config, auth, API), `lib/features/<feature>/{models,providers,screens,widgets}`, `lib/shared`.

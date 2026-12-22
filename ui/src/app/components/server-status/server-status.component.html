@@ -1,0 +1,10 @@
+<span
+  class="status-chip"
+  [class.status-chip--ready]="server.status() === 'ready'"
+  [class.status-chip--down]="server.status() === 'down'"
+  [title]="'GET /ready: ' + server.status()"
+  data-testid="server-status"
+>
+  <span class="status-dot"></span>
+  {{ server.status() === 'ready' ? 'Server ready' : server.status() === 'down' ? 'Server down' : 'Checking...' }}
+</span>

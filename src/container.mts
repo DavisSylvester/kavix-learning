@@ -1,0 +1,173 @@
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import Anthropic from '@anthropic-ai/sdk';
+import { Resend } from 'resend';
+import type { AppEnv } from './config/env.mjs';
+import type { IDigestNotifier, IGoogleOAuth, ITokenVerifier, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
+import { MongoDatabase } from './repository/mongo.mjs';
+import { TopicsRepository } from './repository/topics.repository.mjs';
+import { VideosRepository } from './repository/videos.repository.mjs';
+import { RunsRepository } from './repository/runs.repository.mjs';
+import { RatingsRepository } from './repository/ratings.repository.mjs';
+import { QueueRepository } from './repository/queue.repository.mjs';
+import { PreferencesRepository } from './repository/preferences.repository.mjs';
+import { BlocksRepository } from './repository/blocks.repository.mjs';
+import { OverridesRepository } from './repository/overrides.repository.mjs';
+import { OAuthTokensRepository } from './repository/oauth-tokens.repository.mjs';
+import { LocalAiRanker } from './ranking/local-ai.ranker.mjs';
+import { ClaudeRanker } from './ranking/claude.ranker.mjs';
+import { RankingService } from './ranking/ranking.service.mjs';
+import { YouTubeSearchClient } from './youtube/youtube-search.client.mjs';
+import { RatingLinkSigner } from './digest/rating-links.mjs';
+import { DigestRenderer } from './digest/digest-renderer.mjs';
+import { EmailNotifier } from './notify/email.notifier.mjs';
+import { TelegramNotifier } from './notify/telegram.notifier.mjs';
+import { YouTubeUserClient } from './youtube/youtube-user.client.mjs';
+import { GoogleOAuth } from './auth/google-oauth.mjs';
+import { OAuthStateSigner } from './auth/oauth-state-signer.mjs';
+import { SubscriptionRunnerService } from './jobs/subscription-runner.service.mjs';
+import { BlocksService } from './services/blocks.service.mjs';
+import { DigestService } from './services/digest.service.mjs';
+import { YouTubeAccountService } from './services/youtube-account.service.mjs';
+import { TopicRunnerService } from './jobs/topic-runner.service.mjs';
+import { TopicsService } from './services/topics.service.mjs';
+import { VideosService } from './services/videos.service.mjs';
+import { RunsService } from './services/runs.service.mjs';
+import { RatingsService } from './services/ratings.service.mjs';
+import { StatsService } from './services/stats.service.mjs';
+import { QueueService } from './services/queue.service.mjs';
+import { JwksTokenVerifier } from './auth/jwks-token-verifier.mjs';
+
+export type Repositories = {
+  topics: TopicsRepository;
+  videos: VideosRepository;
+  runs: RunsRepository;
+  ratings: RatingsRepository;
+  queue: QueueRepository;
+  preferences: PreferencesRepository;
+  blocks: BlocksRepository;
+  overrides: OverridesRepository;
+  oauthTokens: OAuthTokensRepository;
+};
+
+export type Container = {
+  env: AppEnv;
+  mongo: MongoDatabase;
+  repos: Repositories;
+  verifier: ITokenVerifier;
+  ranking: RankingService;
+  renderer: DigestRenderer;
+  links: RatingLinkSigner;
+  notifiers: IDigestNotifier[];
+  runner: TopicRunnerService;
+  subscriptionRunner: SubscriptionRunnerService;
+  topics: TopicsService;
+  videos: VideosService;
+  runs: RunsService;
+  ratings: RatingsService;
+  stats: StatsService;
+  queue: QueueService;
+  blocks: BlocksService;
+  digest: DigestService;
+  account: YouTubeAccountService;
+};
+
+/** Optional replacements, used by tests (no network, no real Auth0/YouTube/AI). */
+export type ContainerOverrides = {
+  mongo?: MongoDatabase;
+  verifier?: ITokenVerifier;
+  search?: IVideoSearch;
+  localRanker?: IVideoRanker;
+  fallbackRanker?: IVideoRanker | null;
+  notifiers?: IDigestNotifier[];
+  youtubeClient?: IYouTubeUserClient;
+  googleOAuth?: IGoogleOAuth;
+  reportsDir?: string;
+};
+
+/** Composition root: the one place that constructs things. Everything else receives its dependencies. */
+export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}): Container {
+  const mongo = overrides.mongo ?? new MongoDatabase(env.MONGO_URI, env.MONGO_DB);
+  const repos: Repositories = {
+    topics: new TopicsRepository(mongo),
+    videos: new VideosRepository(mongo),
+    runs: new RunsRepository(mongo),
+    ratings: new RatingsRepository(mongo),
+    queue: new QueueRepository(mongo),
+    preferences: new PreferencesRepository(mongo),
+    blocks: new BlocksRepository(mongo),
+    overrides: new OverridesRepository(mongo),
+    oauthTokens: new OAuthTokensRepository(mongo),
+  };
+
+  const verifier = overrides.verifier ?? JwksTokenVerifier.forAuth0(env.AUTH0_DOMAIN, env.AUTH0_AUDIENCE);
+  const localRanker = overrides.localRanker ?? new LocalAiRanker({ baseUrl: env.LOCAL_AI_BASE_URL, model: env.LOCAL_AI_MODEL, timeoutMs: env.LOCAL_AI_TIMEOUT_MS });
+  const fallbackRanker = overrides.fallbackRanker !== undefined
+    ? overrides.fallbackRanker
+    : env.RANKER_FALLBACK === 'claude' ? new ClaudeRanker(new Anthropic(), env.CLAUDE_MODEL) : null;
+  const ranking = new RankingService(localRanker, fallbackRanker);
+
+  const links = new RatingLinkSigner(env.RATING_LINK_SECRET, env.APP_BASE_URL);
+  const renderer = new DigestRenderer(links, env.WEB_BASE_URL);
+  const notifiers: IDigestNotifier[] = overrides.notifiers ?? [];
+  if (!overrides.notifiers && env.RESEND_API_KEY && env.EMAIL_FROM && env.EMAIL_TO) {
+    notifiers.push(new EmailNotifier(new Resend(env.RESEND_API_KEY), env.EMAIL_FROM, env.EMAIL_TO));
+  }
+
+  if (!overrides.notifiers && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+    notifiers.push(new TelegramNotifier(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID));
+  }
+
+  const reportsDir: string = overrides.reportsDir ?? join(import.meta.dir, '..', 'reports');
+  const youtubeClient = overrides.youtubeClient ?? new YouTubeUserClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI, repos.oauthTokens);
+  const googleOAuth = overrides.googleOAuth ?? new GoogleOAuth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI);
+  const signer = new OAuthStateSigner(env.RATING_LINK_SECRET || randomBytes(32).toString('hex'));
+
+  const runner = new TopicRunnerService({
+    topics: repos.topics,
+    videos: repos.videos,
+    runs: repos.runs,
+    preferences: repos.preferences,
+    search: overrides.search ?? new YouTubeSearchClient(env.YOUTUBE_API_KEY),
+    ranking,
+    renderer,
+    notifiers,
+    reportsDir,
+  });
+  const subscriptionRunner = new SubscriptionRunnerService({
+    client: youtubeClient,
+    tokens: repos.oauthTokens,
+    videos: repos.videos,
+    runs: repos.runs,
+    preferences: repos.preferences,
+    overrides: repos.overrides,
+    exclusions: repos.blocks,
+    ranking,
+    renderer,
+    notifiers,
+    reportsDir,
+  });
+  const runsService = new RunsService(repos.runs, repos.videos);
+
+  return {
+    env,
+    mongo,
+    repos,
+    verifier,
+    ranking,
+    renderer,
+    links,
+    notifiers,
+    runner,
+    subscriptionRunner,
+    topics: new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner),
+    videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides),
+    runs: runsService,
+    ratings: new RatingsService(repos.ratings, repos.videos, repos.preferences),
+    stats: new StatsService(repos.videos, repos.topics, repos.ratings, repos.runs),
+    queue: new QueueService(repos.queue, repos.videos),
+    blocks: new BlocksService(repos.blocks),
+    digest: new DigestService(repos.runs, runsService, repos.blocks),
+    account: new YouTubeAccountService(repos.oauthTokens, googleOAuth, youtubeClient, signer, repos.runs, repos.queue),
+  };
+}

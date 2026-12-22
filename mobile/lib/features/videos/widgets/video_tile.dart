@@ -1,172 +1,111 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_daily_digest/features/videos/models/video.dart';
 import 'package:youtube_daily_digest/shared/theme.dart';
+import 'package:youtube_daily_digest/shared/widgets/common.dart';
+
+String formatPublished(String iso) {
+  final d = DateTime.tryParse(iso)?.toLocal();
+  return d == null ? '' : DateFormat.yMMMd().format(d);
+}
 
 class VideoTile extends StatelessWidget {
   final Video video;
+  final bool inQueue;
+  final bool playing;
+  final VoidCallback onTap;
+  final VoidCallback onMenu;
 
-  const VideoTile({super.key, required this.video});
-
-  Future<void> _openUrl() async {
-    final uri = Uri.parse(video.youtubeUrl);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  String _formatDate(String dateStr) {
-    if (dateStr.isEmpty) return '';
-    try {
-      final dt = DateTime.parse(dateStr).toLocal();
-      return DateFormat('MMM d, yyyy').format(dt);
-    } catch (_) {
-      return dateStr;
-    }
-  }
+  const VideoTile({
+    super.key,
+    required this.video,
+    required this.onTap,
+    required this.onMenu,
+    this.inQueue = false,
+    this.playing = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: _openUrl,
-        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        onLongPress: onMenu,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Thumbnail ──────────────────────────────────────────────
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: video.thumbnailUrl != null
-                        ? CachedNetworkImage(
-                            imageUrl: video.thumbnailUrl!,
-                            width: 120,
-                            height: 68,
-                            fit: BoxFit.cover,
-                            placeholder: (context, url) => Container(
-                              width: 120,
-                              height: 68,
-                              color: Colors.grey.shade200,
-                              child: const Icon(
-                                Icons.play_circle_outline,
-                                color: Colors.grey,
-                              ),
-                            ),
-                            errorWidget: (context, url, error) => Container(
-                              width: 120,
-                              height: 68,
-                              color: Colors.grey.shade200,
-                              child: const Icon(
-                                Icons.broken_image_outlined,
-                                color: Colors.grey,
-                              ),
-                            ),
-                          )
-                        : Container(
-                            width: 120,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade200,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Icon(
-                              Icons.play_circle_outline,
-                              color: Colors.grey,
-                            ),
-                          ),
-                  ),
-                  // Short badge overlay
-                  if (video.isShortVideo)
-                    Positioned(
-                      top: 4,
-                      left: 4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: kDangerRed,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                        child: const Text(
-                          'Short',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                          ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  width: 128,
+                  height: 72,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CachedNetworkImage(
+                        imageUrl: video.thumbnail,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, _, _) => const ColoredBox(
+                          color: Colors.black12,
+                          child: Icon(Icons.ondemand_video),
                         ),
                       ),
-                    ),
-                ],
+                      if (playing)
+                        const ColoredBox(
+                          color: Colors.black45,
+                          child: Icon(Icons.equalizer, color: Colors.white),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-
               const SizedBox(width: 10),
-
-              // ── Text content ───────────────────────────────────────────
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title
                     Text(
                       video.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (video.channelTitle != null) video.channelTitle!,
+                        formatPublished(video.publishedAt),
+                      ].where((s) => s.isNotEmpty).join(' - '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: kMutedGray, fontSize: 12),
                     ),
                     const SizedBox(height: 4),
-                    // Channel
-                    if (video.channelTitle != null &&
-                        video.channelTitle!.isNotEmpty)
-                      Text(
-                        video.channelTitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: kMutedGray,
-                        ),
-                      ),
-                    const SizedBox(height: 4),
-                    // Dates row
                     Wrap(
-                      spacing: 8,
+                      spacing: 6,
                       runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _dateChip(
-                          Icons.calendar_today_outlined,
-                          _formatDate(video.publishedAt),
-                          'Published',
-                        ),
-                        _dateChip(
-                          Icons.visibility_outlined,
-                          _formatDate(video.firstSeenAt),
-                          'First seen',
-                        ),
+                        if (video.rating != null) StarRating(value: video.rating, size: 14),
+                        if (video.isShort) _badge('Short', kDangerRed),
+                        if (video.source == 'subscription') _badge('Sub', Colors.indigo),
+                        if (inQueue) _badge('Queued', kSuccessGreen),
+                        if (video.categoryLabel != null) _badge(video.categoryLabel!, kMutedGray),
                       ],
                     ),
                   ],
                 ),
               ),
-
-              // ── Open icon ──────────────────────────────────────────────
-              const Icon(
-                Icons.open_in_new,
-                size: 14,
-                color: kMutedGray,
+              IconButton(
+                icon: const Icon(Icons.more_vert),
+                visualDensity: VisualDensity.compact,
+                onPressed: onMenu,
+                tooltip: 'Actions',
               ),
             ],
           ),
@@ -175,21 +114,12 @@ class VideoTile extends StatelessWidget {
     );
   }
 
-  Widget _dateChip(IconData icon, String label, String tooltip) {
-    if (label.isEmpty) return const SizedBox.shrink();
-    return Tooltip(
-      message: tooltip,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10, color: kMutedGray),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: kMutedGray),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _badge(String text, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(text, style: TextStyle(fontSize: 10, color: color)),
+      );
 }

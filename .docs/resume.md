@@ -1,0 +1,76 @@
+# Resume
+
+## Where to pick up
+
+PR #20 is merged (2026-12-22). Next: owner confirms the SNS alert email and switches the Google OAuth consent screen to
+"In production"; then check after 05:00 CST that the `digest-missed` alarm stays OK and the run log shows
+"Daily digest finished". Owner still owes: Play opt-in install + mobile sign-in check, key backup off the laptop.
+
+## Paths
+
+- Repo: `D:\projects\davisSylvester\youtube-daily-digest` (branch `feature/single-project-auth0`)
+- Backend `src/` (Bun + Elysia, composition root `src/container.mts`); web `ui/` (Angular 21); mobile `mobile/` (Flutter);
+  e2e `e2e/` (Playwright CLI); AWS `infra/aws/` (CDK); Auth0 Action source `infra/auth0/actions/`.
+- Docs: `docs/api-v2.md` (API contract), `docs/deploy-aws.md`, `docs/subscriptions.md`, `docs/ui-auth-and-e2e.md`,
+  `docs/merge-yt-sub-digest-plan.md`, `mobile/README.md`.
+- Outside the repo: Auth0 vault `C:\Users\davis\.claude\.vault\knowledges-bases\auth0\` (`main.md`,
+  `tenant-auth-mgmt-it.md`); sibling `D:\projects\davisSylvester\bjj-open-mat\infra` (CDK style reference, owns the
+  Atlas cluster); the merged yt-sub-digest source was deleted locally on 2026-12-21; its history is on GitHub branch
+  `archive/yt-sub-digest` (commit `efdefe8`).
+
+## Files changed this session (by area)
+
+- Backend: rewritten on MongoDB + DI; new repositories, services, routes, ranking (local AI + Claude), Auth0 JWT
+  verification (`src/auth/jwks-token-verifier.mts`, `src/api/auth.plugin.mts`), subscription runner, Telegram notifier,
+  importers (`src/scripts/import-sqlite.mts`, `import-yt-sub-digest.mts`). Drizzle/SQLite code deleted.
+- `Dockerfile`, `.dockerignore`: API image on `oven/bun:1.5-slim`, port 3101.
+- UI: Auth0 login, guard, interceptor, v2 pages; `ui/angular.json` budgets raised.
+- Mobile: Auth0, Dio interceptor, all features, YouTube player overlay; Android minSdk 26; debug-only cleartext config.
+- e2e: `playwright.config.ts` honours `E2E_BASE_URL`.
+- `infra/aws/`: single stack `youtube-digest-app-prod` (VPC, ALB, Fargate, S3 + CloudFront, ACM, Route 53, secrets).
+- `.gitignore`: `.env.*.local`, `infra/aws/cdk.out`, `.config/`, `.claude/*settings*.json`.
+
+## Commands
+
+```bash
+docker compose up -d mongo                     # local Mongo on 127.0.0.1:27027
+bun run api                                    # API on :3101 (/health, /ready, /swagger)
+cd ui && npm start                             # web on :4200 (proxies /v1)
+NODE_ENV=test bun test                         # backend tests (needs .env.test.local)
+bun run lint && bun run typecheck
+cd ui && npx ng build && bun test
+cd mobile && flutter analyze && flutter test
+cd mobile && flutter build apk --release --dart-define=API_BASE_URL=https://digest.dsylvester.ai
+cd e2e && npx playwright test aluminum-extrusions                       # local
+cd e2e && E2E_BASE_URL=https://digest.dsylvester.ai npx playwright test pages-smoke   # cloud
+# AWS (profile pinned in cdk.json; synth fails unless account = 318205107378)
+aws login --profile dsylvesteriii
+cd ui && npx ng build          # the stack uploads ui/dist/youtube-daily-digest-ui/browser
+cd infra/aws && npx cdk deploy --profile dsylvesteriii -c alarmEmail=<owner email>   # omit the email and the alert subscription is removed
+```
+
+USB phone over the local API instead of the cloud: `adb reverse tcp:3101 tcp:3101` and build with
+`--dart-define=API_BASE_URL=http://127.0.0.1:3101`.
+
+## Vocabulary
+
+- **Topic**: a saved search with queries, priority and `maxAgeDays`. **Run**: one execution of a topic's queries.
+- **Local AI server**: the llama.cpp server on the LAN; code and env still accept the old `OLLAMA_BASE_URL` name.
+- **Subscriptions run**: ranks new uploads from the owner's YouTube subscriptions (needs Google OAuth).
+- **Origin verify**: the `X-Origin-Verify` header CloudFront adds; the ALB returns 403 without it.
+
+## Rules and patterns
+
+- Repo CLAUDE.md + global rules: strict TS, no `any`, explicit return types and access modifiers, one interface per
+  file (`i-` prefix, `interfaces/` barrel), `.mjs` specifiers, TypeBox (not Zod), Winston in the backend, DI only,
+  `/health` + `/ready` only, Angular standalone with separate html/scss, Flutter for mobile.
+- Repositories wrap every call in `guard()` → `RepositoryError`. Routes stay thin; services orchestrate.
+- Every AWS resource: name `youtube-digest-<name>-prod`, tags `application=youtube-daily-digest`, `environment=prod`.
+- Every Auth0 change: update the vault the same session; never record secrets.
+
+## Environment (names only, never values)
+
+- Local `.env` (git-ignored): YouTube key, Google OAuth client, Telegram, rating-link secret, Mongo URI.
+- `.env.e2e.local`: Auth0 test user emails/passwords and the e2e provisioner client. `.env.test.local`: `MONGOMS_SYSTEM_BINARY`.
+- AWS Secrets Manager `youtube-digest-app-prod`: all runtime values for the cloud API (Mongo URI is the BJJ cluster).
+- Versions: Bun 1.5.0, TypeScript 6.0.3 (typescript-eslint supports < 6.1), Angular 21, Flutter 3.47.2, CDK CLI 2.1100.
