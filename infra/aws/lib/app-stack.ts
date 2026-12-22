@@ -2,6 +2,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
@@ -43,6 +47,8 @@ const API_PATH_PATTERNS: readonly string[] = ['/v1/*', '/oauth/*', '/rate*', '/s
 
 export interface AppStackProps extends StackProps {
   desiredCount: number;
+  /** Email subscribed to the alerts topic. Passed at deploy time (`-c alarmEmail=...`), never committed. */
+  alarmEmail?: string;
 }
 
 export class AppStack extends Stack {
@@ -328,7 +334,90 @@ export class AppStack extends Stack {
       target: route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(distribution)),
     });
 
+    // ---- Alarms -> SNS (email) ----
+    const alertsTopic: sns.Topic = new sns.Topic(this, 'AlertsTopic', {
+      topicName: resourceName('alerts'),
+      displayName: 'YouTube Digest alerts',
+    });
+    if (props.alarmEmail) {
+      // The owner must click "Confirm subscription" in the email AWS sends.
+      alertsTopic.addSubscription(new subscriptions.EmailSubscription(props.alarmEmail));
+    }
+    const alarmAction: cwActions.SnsAction = new cwActions.SnsAction(alertsTopic);
+    const addAlarm: (alarm: cloudwatch.Alarm) => void = (alarm: cloudwatch.Alarm): void => {
+      alarm.addAlarmAction(alarmAction);
+      alarm.addOkAction(alarmAction);
+    };
+
+    // 1. No healthy API task behind the ALB (task crashed, failed deploy, DB down -> /ready fails).
+    addAlarm(new cloudwatch.Alarm(this, 'NoHealthyTargetsAlarm', {
+      alarmName: resourceName('no-healthy-targets'),
+      alarmDescription: 'No healthy API task behind the ALB for 5 minutes (/ready failing or task stopped).',
+      metric: targetGroup.metrics.healthyHostCount({ period: Duration.minutes(1), statistic: 'Minimum' }),
+      threshold: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 5,
+      datapointsToAlarm: 5,
+      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+    }));
+
+    // 2. API returning 5xx.
+    addAlarm(new cloudwatch.Alarm(this, 'Api5xxAlarm', {
+      alarmName: resourceName('api-5xx'),
+      alarmDescription: 'API returned 5 or more 5xx responses in 5 minutes.',
+      metric: targetGroup.metrics.httpCodeTarget(elbv2.HttpCodeTarget.TARGET_5XX_COUNT, { period: Duration.minutes(5), statistic: 'Sum' }),
+      threshold: 5,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      evaluationPeriods: 1,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }));
+
+    // 3. Any error-level log line (run failed, delivery failed, scheduled digest crashed, ...).
+    const metricNamespace: string = 'YoutubeDigest';
+    const errorFilter: logs.MetricFilter = new logs.MetricFilter(this, 'ErrorLogFilter', {
+      logGroup,
+      filterName: resourceName('error-logs'),
+      filterPattern: logs.FilterPattern.stringValue('$.level', '=', 'error'),
+      metricNamespace,
+      metricName: 'ErrorLogs',
+      metricValue: '1',
+      defaultValue: 0,
+    });
+    addAlarm(new cloudwatch.Alarm(this, 'ErrorLogsAlarm', {
+      alarmName: resourceName('error-logs'),
+      alarmDescription: `Error logged by the API. See log group ${logGroup.logGroupName}.`,
+      metric: errorFilter.metric({ period: Duration.minutes(5), statistic: 'Sum' }),
+      threshold: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      evaluationPeriods: 1,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }));
+
+    // 4. Daily digest did not finish in the last 24 hours (cron missed, task restarting at 05:00, ...).
+    //    defaultValue 0 keeps hourly datapoints flowing (request logs every 30s), so 24 zero-hours in a
+    //    row means no "Daily digest finished" line. If the task logs nothing at all, alarm 1 fires instead.
+    const digestFilter: logs.MetricFilter = new logs.MetricFilter(this, 'DigestFinishedFilter', {
+      logGroup,
+      filterName: resourceName('digest-finished'),
+      filterPattern: logs.FilterPattern.stringValue('$.message', '=', 'Daily digest finished'),
+      metricNamespace,
+      metricName: 'DailyDigestFinished',
+      metricValue: '1',
+      defaultValue: 0,
+    });
+    addAlarm(new cloudwatch.Alarm(this, 'DigestMissedAlarm', {
+      alarmName: resourceName('digest-missed'),
+      alarmDescription: 'No "Daily digest finished" log line in the last 24 hours (cron is 05:00 America/Chicago).',
+      metric: digestFilter.metric({ period: Duration.hours(1), statistic: 'Sum' }),
+      threshold: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
+      evaluationPeriods: 24,
+      datapointsToAlarm: 24,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }));
+
     // ---- Outputs ----
+    new CfnOutput(this, 'AlertsTopicArn', { value: alertsTopic.topicArn });
     new CfnOutput(this, 'SiteUrl', { value: SITE_URL });
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId });
     new CfnOutput(this, 'AlbDnsName', { value: alb.loadBalancerDnsName });

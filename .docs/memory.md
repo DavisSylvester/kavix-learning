@@ -53,6 +53,14 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 - **Don't reuse other projects' credentials** unless the user says so. The BJJ Atlas URI was copied only because the user
   asked for that cluster.
 
+- **Alarm email is never committed.** `infra/aws/bin/infra.ts` reads `-c alarmEmail=...` or `ALARM_EMAIL`; a deploy
+  without it removes the email subscription from the alerts topic. Always deploy with `-c alarmEmail=<owner email>`.
+- **`digest-missed` alarm relies on request logs.** Its metric filter has `defaultValue: 0`, which only emits zeros while
+  other log lines flow (ALB `/ready` checks log every 30 s). Missing data is NOT_BREACHING; a silent task is caught by
+  `no-healthy-targets` instead. It needs 24 consecutive hourly zeros, so it fires ~24 h after the last finished digest.
+- **`error-logs` alarm fires on any `level: error` line** (threshold 1 / 5 min). Expect noise if a run fails; that's intended.
+- **`.claude/settings.json` is untracked on `main`** (PR #19). Keep it out of every commit; it's in `.gitignore`.
+
 ## Verified state (2026-12-21)
 
 - Backend: eslint clean, `tsc` clean, `NODE_ENV=test bun test` 51 pass.

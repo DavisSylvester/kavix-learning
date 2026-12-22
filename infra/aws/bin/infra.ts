@@ -20,6 +20,7 @@ const stack: AppStack = new AppStack(app, resourceName('app'), {
   stackName: resourceName('app'),
   env: { account: AWS_ACCOUNT, region: AWS_REGION },
   desiredCount,
+  alarmEmail: (app.node.tryGetContext('alarmEmail') as string | undefined) ?? process.env.ALARM_EMAIL,
 });
 
 Tags.of(stack).add('application', APPLICATION_TAG);

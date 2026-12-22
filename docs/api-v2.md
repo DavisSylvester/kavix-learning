@@ -8,7 +8,7 @@ Base URL (local): `http://localhost:3101`. OpenAPI UI: `/swagger`.
 - Tenant `auth-mgmt-it.us.auth0.com`, audience **`https://api.youtube-digest.local`**, RS256.
 - Web SPA client id `FIr3lFshX2AfM3uaNDn1uk1JRuVdSkeo` (callback/logout `http://localhost:4200`).
 - Mobile Native client id `gZ9YYmEUV7r0dIVc4NWJyFcytGky2s5O`, Android callback
-  `ytdigest://auth-mgmt-it.us.auth0.com/android/com.davisylvester.youtube_daily_digest/callback` (scheme `ytdigest`).
+  `ytdigest://auth-mgmt-it.us.auth0.com/android/ai.dsylvester.digest/callback` (scheme `ytdigest`).
 - Sign-in methods: email/password (invite-only connection `youtube-digest-users`) and Google (allowlisted emails only).
 - Namespaced claim in tokens: `https://api.youtube-digest.local/email`.
 - Public routes: `GET /health`, `GET /ready`, `GET /swagger`, `GET /rate` (signed email links), `GET /oauth/google/callback`.

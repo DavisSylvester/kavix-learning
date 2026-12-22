@@ -61,3 +61,6 @@ infra/aws/node_modules
 
 # Claude Code settings (never committed)
 .claude/*settings*.json
+
+# Local copies of signing keys (Play upload key). Never commit.
+.docs/keys/

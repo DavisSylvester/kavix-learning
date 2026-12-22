@@ -41,3 +41,17 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 - Redeploy first failed because Docker Desktop wasn't running; started it and redeployed.
 - Cloud aluminum e2e then passed (49 found, `ranker: claude`).
 - Old `yt-sub-digest` folder deleted after pushing its history to GitHub branch `archive/yt-sub-digest`.
+
+## 2026-12-21 (evening) → 2026-12-22: Google Web client, Play internal testing, CI and alarms
+
+- Google OAuth switched to a **Web** client (Desktop clients can't take https redirects); `.env` and the AWS secret updated;
+  YouTube connected in the cloud; subscription run 878c856c succeeded (149 found, 31 emailed, Claude).
+- Android: package renamed to `ai.dsylvester.digest`, upload keystore + `key.properties` (git-ignored, copies in
+  `.docs/keys/`), Auth0 Native app callbacks switched to the new package. Play app created in the "Davis Sylvester III"
+  account, internal testing with list "Davis only", release 1 (1.0.0) live 21:04 CST. Owner uploaded the 54 MB AAB by
+  hand (Chrome upload tool caps at 10 MB).
+- Production gap review → owner asked to fix PR #20's conflict, add CI and alarms, and admin-merge.
+  - Conflict: `main` (#19) deletes `.claude/settings.json`, the branch modified it. Merged main, kept it untracked.
+  - Added `.github/workflows/ci.yml` (no CI existed).
+  - Added SNS topic `youtube-digest-alerts-prod` + 4 alarms to the stack and deployed; all OK; email subscription pending.
+- **Not done:** OAuth consent screen production switch (owner), Atlas backups check, quota watch, iOS.

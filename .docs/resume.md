@@ -2,9 +2,9 @@
 
 ## Where to pick up
 
-Once the owner has added `ANTHROPIC_API_KEY` to `.env`: merge it into the AWS secret `youtube-digest-app-prod` (read the
-secret first and keep every other key, especially `RATING_LINK_SECRET`), force a new deployment of ECS service
-`youtube-digest-api-prod`, then run the aluminum e2e against `https://digest.dsylvester.ai`.
+PR #20 is merged (2026-12-22). Next: owner confirms the SNS alert email and switches the Google OAuth consent screen to
+"In production"; then check after 05:00 CST that the `digest-missed` alarm stays OK and the run log shows
+"Daily digest finished". Owner still owes: Play opt-in install + mobile sign-in check, key backup off the laptop.
 
 ## Paths
 
@@ -46,7 +46,7 @@ cd e2e && E2E_BASE_URL=https://digest.dsylvester.ai npx playwright test pages-sm
 # AWS (profile pinned in cdk.json; synth fails unless account = 318205107378)
 aws login --profile dsylvesteriii
 cd ui && npx ng build          # the stack uploads ui/dist/youtube-daily-digest-ui/browser
-cd infra/aws && npx cdk deploy --profile dsylvesteriii
+cd infra/aws && npx cdk deploy --profile dsylvesteriii -c alarmEmail=<owner email>   # omit the email and the alert subscription is removed
 ```
 
 USB phone over the local API instead of the cloud: `adb reverse tcp:3101 tcp:3101` and build with
