@@ -11,9 +11,14 @@
 - [ ] Confirm the SNS email subscription for `youtube-digest-alerts-prod` — owner clicks "Confirm subscription" in the AWS email; until then alarms fire to nobody
 - [ ] Google OAuth consent screen → "In production" — in "Testing" Google expires the YouTube refresh token after 7 days and daily runs stop
 - [ ] Watch first CI run on `main` after the PR #20 merge
+- [ ] Merge the Dependabot fix PR (`fix/ui-dependabot-alerts`), then redeploy so the site ships Angular 21.2.28 — alerts close only once it is on `main`
+- [ ] Google OAuth publish blocked: Branding page needs home page + privacy policy links; no `/privacy` page exists yet — owner to decide
+- [ ] Plan the Angular 22 upgrade, then drop the `ui/package.json` overrides (tar, glob, minimatch, css-what, semver@7)
 - [ ] Optional ops: Atlas backups for the shared BJJ cluster (check tier), YouTube API quota watch, missed-run retry if the task restarts at 05:00
 
 ## Done
+
+- [X] Dependabot alerts (162 open, all in `ui/package-lock.json`) — Angular 21.2.1→21.2.28 / CLI 21.2.34 via `npm update` + `npm audit fix`; 19 left in CLI/build transitive deps forced with `overrides`; lockfile checked against every alert's vulnerable range (0 match); `npm audit` 0; `bun test` 32 pass; `ng build` no warnings
 
 - [X] CloudWatch alarms + SNS alerts — deployed 2026-12-21 23:58 CST; 4 alarms (no-healthy-targets, api-5xx, error-logs, digest-missed) all OK; `/health` `/ready` 200
 - [X] CI workflow `.github/workflows/ci.yml` — API lint/typecheck/test, UI test/build, infra typecheck, mobile analyze/test; same commands pass locally (54, 32, 35 tests)
