@@ -55,3 +55,12 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   - Added `.github/workflows/ci.yml` (no CI existed).
   - Added SNS topic `youtube-digest-alerts-prod` + 4 alarms to the stack and deployed; all OK; email subscription pending.
 - **Not done:** OAuth consent screen production switch (owner), Atlas backups check, quota watch, iOS.
+
+## 2026-12-22: Dependabot alerts, OAuth publish check
+
+- Opened the Google Auth Platform Audience page: still "Testing"; Publish is disabled until Branding has home page and
+  privacy policy links. No `/privacy` page exists; asked the owner whether to add one. Nothing changed in Google Cloud.
+- Dependabot: 162 open alerts (GitHub said 155 at push time), all in `ui/package-lock.json`. Stayed on Angular 21 (every
+  alert had a 21.x fix). `npm update` cleared 143; the rest (tar, glob, minimatch, css-what in CLI/build tooling) needed
+  majors that `npm audit fix` would only reach via Angular 22, so they are forced with `overrides`. `npm audit` also
+  flagged semver ≤7.8.5 (not a Dependabot alert yet); overridden too. PR opened, not merged, not deployed.

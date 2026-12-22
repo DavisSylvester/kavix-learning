@@ -61,6 +61,12 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 - **`error-logs` alarm fires on any `level: error` line** (threshold 1 / 5 min). Expect noise if a run fails; that's intended.
 - **`.claude/settings.json` is untracked on `main`** (PR #19). Keep it out of every commit; it's in `.gitignore`.
 
+- **`ui/package.json` has npm `overrides`** (tar ^8, glob ^14, minimatch ^11, css-what ^8, semver@7 ^7.8.6), added
+  2026-12-22 to clear Dependabot alerts in Angular 21 CLI/build tooling without a major Angular upgrade. They force
+  majors the CLI did not ask for; `ng build`, `ng version` and tests pass. Remove them when moving to Angular 22.
+- **Google OAuth "Publish app" is greyed out until Branding has a home page and privacy policy URL.** Project
+  `yt-sub-digest` (number 5385136167).
+
 ## Verified state (2026-12-21)
 
 - Backend: eslint clean, `tsc` clean, `NODE_ENV=test bun test` 51 pass.
