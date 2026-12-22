@@ -28,6 +28,25 @@ jobs:
         env:
           NODE_ENV: test
 
+  e2e:
+    name: E2E (typecheck only; runs need Auth0 test users)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: bun install --frozen-lockfile
+      - run: npm ci
+        working-directory: e2e
+      # e2e has no TypeScript of its own; use the root install.
+      - run: ./node_modules/.bin/tsc -p e2e/tsconfig.json
+
   ui:
     name: Web UI (test, build)
     runs-on: ubuntu-latest
