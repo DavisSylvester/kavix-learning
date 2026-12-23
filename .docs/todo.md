@@ -8,11 +8,12 @@
 - [ ] Decide whether to delete the 48 orphaned videos from the deleted e2e "Aluminum" topic (local and cloud)
 - [ ] Review the pre-existing untracked May 2026 docs (`docs/api-spec.md`, `docs/implementation-plan.md`, `docs/superpowers/plans/2026-05-16-p*.md`, `ui/memory.md`) — left out of the commit on purpose
 
-- [ ] Confirm the SNS email subscription for `youtube-digest-alerts-prod` — owner clicks "Confirm subscription" in the AWS email; until then alarms fire to nobody
+- [X] SNS email subscription for `youtube-digest-alerts-prod` confirmed by owner — still confirmed after the 2026-12-22 deploy
 - [ ] Google OAuth consent screen → "In production" — in "Testing" Google expires the YouTube refresh token after 7 days and daily runs stop
 - [ ] Watch first CI run on `main` after the PR #20 merge
-- [ ] Merge the Dependabot fix PR (`fix/ui-dependabot-alerts`), then redeploy so the site ships Angular 21.2.28 — alerts close only once it is on `main`
-- [ ] Google OAuth publish blocked: Branding page needs home page + privacy policy links; no `/privacy` page exists yet — owner to decide
+- [X] Dependabot fix merged (PR #21) and deployed 2026-12-22 — live site serves the new main bundle; 0 open Dependabot alerts; alarms OK
+- [ ] Google OAuth → In production — `/privacy` page added (PR from `feature/privacy-page`); then set Branding home page + privacy links and Publish app on project `yt-sub-digest`
+- [ ] Play tester list has dsylvesteriii@gmail.com but the phone (SM-S166V) is signed in as dsylvesterviii@gmail.com → Play shows "App not available"; owner to pick: add the phone's account to list "Davis only", or add dsylvesteriii to the phone. Sideloaded copies already uninstalled 2026-12-22
 - [ ] Plan the Angular 22 upgrade, then drop the `ui/package.json` overrides (tar, glob, minimatch, css-what, semver@7)
 - [ ] Optional ops: Atlas backups for the shared BJJ cluster (check tier), YouTube API quota watch, missed-run retry if the task restarts at 05:00
 
@@ -43,5 +44,5 @@
 - [X] Play app `ai.dsylvester.digest` created in "Davis Sylvester III" account, tester list "Davis only", release 1 (1.0.0) published — Console shows "Available to internal testers" 2026-12-21 21:04 CST
 - [ ] Owner installs via opt-in link https://play.google.com/apps/internaltest/4701340510238014299 — uninstall the sideloaded `ai.dsylvester.digest` and old `com.davisylvester.youtube_daily_digest` first (signature mismatch)
 - [ ] Verify mobile sign-in with new package/Auth0 callback — waiting on owner
-- [ ] Back up the Play upload key off this laptop — copies in `.docs/keys/` (git-ignored, 2026-12-21) are still on the same disk; owner to add to password manager
+- [ ] Back up the Play upload key off this laptop — Drive folder `youtube-digest-play-upload-key` created in dsylvesteriii@gmail.com My Drive (2026-12-22); the browser tool refuses to upload key files, so the owner drags in `.docs/keys/upload-keystore.jks` and `key.properties`
 - [ ] Optional: store listing, privacy policy (/privacy page), app content forms so the app shows its real name instead of "(unreviewed)"

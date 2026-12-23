@@ -8,6 +8,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/login.component').then((m) => m.LoginComponent),
   },
   {
+    // Public: linked from the Google OAuth consent screen and Google Play.
+    path: 'privacy',
+    loadComponent: () => import('./pages/privacy/privacy.component').then((m) => m.PrivacyComponent),
+  },
+  {
     path: 'topics',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/topics/topics.component').then((m) => m.TopicsComponent),
