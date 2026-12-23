@@ -9,7 +9,7 @@ export function describeAuthError(code: string | null, description: string | nul
 
   if (code === 'access_denied' || text.includes('access_denied') || text.includes('not allowed')) {
     return (
-      'Access denied. This account is not on the allowlist for YouTube Daily Digest. ' +
+      'Access denied. This account is not on the allowlist for Kavix Learning. ' +
       'Ask the owner to add your email, then try again.' +
       (description ? ` (${description})` : '')
     );

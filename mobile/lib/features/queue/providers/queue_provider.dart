@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/queue/logic/playback_list.dart';
-import 'package:youtube_daily_digest/features/queue/models/queue_item.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/queue/logic/playback_list.dart';
+import 'package:kavix_learning/features/queue/models/queue_item.dart';
 
 class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   @override

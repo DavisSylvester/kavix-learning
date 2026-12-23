@@ -2,9 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/features/player/providers/player_provider.dart';
-import 'package:youtube_daily_digest/features/videos/widgets/video_actions.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
+import 'package:kavix_learning/features/player/providers/player_provider.dart';
+import 'package:kavix_learning/features/videos/widgets/video_actions.dart';
+import 'package:kavix_learning/shared/theme.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 /// Mini player geometry (16:9). Wide enough for the IFrame player (>= 200px).

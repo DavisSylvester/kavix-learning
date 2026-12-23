@@ -64,3 +64,13 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   alert had a 21.x fix). `npm update` cleared 143; the rest (tar, glob, minimatch, css-what in CLI/build tooling) needed
   majors that `npm audit fix` would only reach via Angular 22, so they are forced with `overrides`. `npm audit` also
   flagged semver ≤7.8.5 (not a Dependabot alert yet); overridden too. PR opened, not merged, not deployed.
+
+## 2026-12-22 (night): rename to Kavix Learning
+- Display name first set to "Basic Learning", then changed by the owner mid-turn to "Kavix Learning"; the owner then asked for the full rename including domains, package id, AWS prefix and repo.
+- Code: names, ids, AWS prefix, domain, Dart package, Kotlin package path, iOS bundle id. Checks: lint, typecheck, backend 54, UI 32, Flutter analyze + 35 tests, infra and e2e typecheck all green.
+- Auth0 (CLI): apps/API renamed `kavix-learning-*`; new domain and new Android callback added, old ones kept until cutover finishes. Vault updated.
+- Google: web OAuth client renamed `kavix-learning` and given the new redirect URI; consent branding now "Kavix Learning" with the new home/privacy links.
+- AWS: new stack deployed (first with desiredCount=0), secret values copied from the old secret without printing, then started. `/health`, `/ready`, `/`, `/privacy` 200; cloud Playwright 3/3 passed. Old service scaled to 0 and its alarms muted to avoid duplicate digests.
+- Play: new app form filled (name, package available, App, Free); the owner must tick the two declarations and click Create app. AAB for the new package built and signed with the upload key (`mobile/build/app/outputs/bundle/release/app-release.aab`).
+- Left: confirm the new SNS alert subscription email, Play app creation + internal track + AAB upload, GitHub repo rename, then (with the owner's OK) delete the old stack, drop old Auth0/Google URLs, retire the old Play app.
+

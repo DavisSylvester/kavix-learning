@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:youtube_daily_digest/features/topics/providers/topics_provider.dart';
-import 'package:youtube_daily_digest/features/videos/models/video_filter.dart';
-import 'package:youtube_daily_digest/features/videos/providers/videos_provider.dart';
+import 'package:kavix_learning/features/topics/providers/topics_provider.dart';
+import 'package:kavix_learning/features/videos/models/video_filter.dart';
+import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
 
 const List<int> kWithinPresets = [7, 30, 90, 365];
 

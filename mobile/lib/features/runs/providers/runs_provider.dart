@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/runs/models/run.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/runs/models/run.dart';
 
 final runsProvider = FutureProvider.autoDispose<List<Run>>(
   (ref) => ref.watch(apiServiceProvider).getRuns(),

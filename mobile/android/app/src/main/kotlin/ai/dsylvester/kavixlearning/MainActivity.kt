@@ -1,4 +1,4 @@
-package com.davisylvester.youtube_daily_digest
+package ai.dsylvester.kavixlearning
 
 import io.flutter.embedding.android.FlutterActivity
 

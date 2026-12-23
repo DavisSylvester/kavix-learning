@@ -64,7 +64,7 @@ export class YouTubeAccountService {
     await this.requireConnected();
     const items = await this.queue.list(userId);
     if (items.length === 0) return null;
-    const { playlistId } = await this.client.createPlaylist(title ?? `YouTube Digest ${new Date().toISOString().slice(0, 10)}`);
+    const { playlistId } = await this.client.createPlaylist(title ?? `Kavix Learning ${new Date().toISOString().slice(0, 10)}`);
     let added = 0;
     for (const item of items) {
       try {

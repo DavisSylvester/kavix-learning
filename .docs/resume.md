@@ -27,7 +27,7 @@ PR #20 is merged (2026-12-22). Next: owner confirms the SNS alert email and swit
 - UI: Auth0 login, guard, interceptor, v2 pages; `ui/angular.json` budgets raised.
 - Mobile: Auth0, Dio interceptor, all features, YouTube player overlay; Android minSdk 26; debug-only cleartext config.
 - e2e: `playwright.config.ts` honours `E2E_BASE_URL`.
-- `infra/aws/`: single stack `youtube-digest-app-prod` (VPC, ALB, Fargate, S3 + CloudFront, ACM, Route 53, secrets).
+- `infra/aws/`: single stack `kavix-learning-app-prod` (old `youtube-digest-app-prod` scaled to 0 on 2026-12-22, pending deletion) (VPC, ALB, Fargate, S3 + CloudFront, ACM, Route 53, secrets).
 - `.gitignore`: `.env.*.local`, `infra/aws/cdk.out`, `.config/`, `.claude/*settings*.json`.
 
 ## Commands
@@ -40,12 +40,12 @@ NODE_ENV=test bun test                         # backend tests (needs .env.test.
 bun run lint && bun run typecheck
 cd ui && npx ng build && bun test
 cd mobile && flutter analyze && flutter test
-cd mobile && flutter build apk --release --dart-define=API_BASE_URL=https://digest.dsylvester.ai
+cd mobile && flutter build appbundle --release --dart-define=API_BASE_URL=https://kavixlearning.dsylvester.ai
 cd e2e && npx playwright test aluminum-extrusions                       # local
-cd e2e && E2E_BASE_URL=https://digest.dsylvester.ai npx playwright test pages-smoke   # cloud
+cd e2e && E2E_BASE_URL=https://kavixlearning.dsylvester.ai npx playwright test pages-smoke   # cloud
 # AWS (profile pinned in cdk.json; synth fails unless account = 318205107378)
 aws login --profile dsylvesteriii
-cd ui && npx ng build          # the stack uploads ui/dist/youtube-daily-digest-ui/browser
+cd ui && npx ng build          # the stack uploads ui/dist/kavix-learning-ui/browser
 cd infra/aws && npx cdk deploy --profile dsylvesteriii -c alarmEmail=<owner email>   # omit the email and the alert subscription is removed
 ```
 
@@ -65,12 +65,12 @@ USB phone over the local API instead of the cloud: `adb reverse tcp:3101 tcp:310
   file (`i-` prefix, `interfaces/` barrel), `.mjs` specifiers, TypeBox (not Zod), Winston in the backend, DI only,
   `/health` + `/ready` only, Angular standalone with separate html/scss, Flutter for mobile.
 - Repositories wrap every call in `guard()` → `RepositoryError`. Routes stay thin; services orchestrate.
-- Every AWS resource: name `youtube-digest-<name>-prod`, tags `application=youtube-daily-digest`, `environment=prod`.
+- Every AWS resource: name `kavix-learning-<name>-prod`, tags `application=kavix-learning`, `environment=prod`.
 - Every Auth0 change: update the vault the same session; never record secrets.
 
 ## Environment (names only, never values)
 
 - Local `.env` (git-ignored): YouTube key, Google OAuth client, Telegram, rating-link secret, Mongo URI.
 - `.env.e2e.local`: Auth0 test user emails/passwords and the e2e provisioner client. `.env.test.local`: `MONGOMS_SYSTEM_BINARY`.
-- AWS Secrets Manager `youtube-digest-app-prod`: all runtime values for the cloud API (Mongo URI is the BJJ cluster).
+- AWS Secrets Manager `kavix-learning-app-prod`: all runtime values for the cloud API (Mongo URI is the BJJ cluster).
 - Versions: Bun 1.5.0, TypeScript 6.0.3 (typescript-eslint supports < 6.1), Angular 21, Flutter 3.47.2, CDK CLI 2.1100.

@@ -1,5 +1,5 @@
 import 'package:auth0_flutter/auth0_flutter.dart';
-import 'package:youtube_daily_digest/core/config/app_config.dart';
+import 'package:kavix_learning/core/config/app_config.dart';
 
 /// The signed-in user as far as the UI cares.
 class AuthUser {

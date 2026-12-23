@@ -2,19 +2,19 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:youtube_daily_digest/core/api/api_client.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/player/providers/player_provider.dart';
-import 'package:youtube_daily_digest/features/queue/providers/queue_provider.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/core/api/api_client.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/player/providers/player_provider.dart';
+import 'package:kavix_learning/features/queue/providers/queue_provider.dart';
+import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class QueueScreen extends ConsumerWidget {
   const QueueScreen({super.key});
 
   Future<void> _createPlaylist(BuildContext context, WidgetRef ref) async {
     try {
-      final res = await ref.read(apiServiceProvider).createPlaylist(title: 'YouTube Daily Digest queue');
+      final res = await ref.read(apiServiceProvider).createPlaylist(title: 'Kavix Learning queue');
       if (!context.mounted) return;
       showMessage(context, 'Playlist created with ${res.added} videos');
       if (res.url.isNotEmpty) {

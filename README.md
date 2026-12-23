@@ -1,4 +1,4 @@
-# youtube-daily-digest
+# kavix-learning (Kavix Learning)
 
 To install dependencies:
 

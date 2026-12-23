@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:youtube_daily_digest/core/api/api_client.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/runs/screens/runs_screen.dart';
-import 'package:youtube_daily_digest/features/subscriptions/providers/subscriptions_provider.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/core/api/api_client.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/runs/screens/runs_screen.dart';
+import 'package:kavix_learning/features/subscriptions/providers/subscriptions_provider.dart';
+import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class SubscriptionsScreen extends ConsumerWidget {
   const SubscriptionsScreen({super.key});

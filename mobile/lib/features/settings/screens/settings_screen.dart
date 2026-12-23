@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/auth/auth_provider.dart';
-import 'package:youtube_daily_digest/core/config/app_config.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/core/auth/auth_provider.dart';
+import 'package:kavix_learning/core/config/app_config.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:youtube_daily_digest/features/topics/models/topic.dart';
-import 'package:youtube_daily_digest/features/topics/widgets/max_age_picker.dart';
+import 'package:kavix_learning/features/topics/models/topic.dart';
+import 'package:kavix_learning/features/topics/widgets/max_age_picker.dart';
 
 class TopicFormResult {
   final String name;

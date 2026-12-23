@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/features/digest/providers/digest_provider.dart';
-import 'package:youtube_daily_digest/features/player/models/play_item.dart';
-import 'package:youtube_daily_digest/features/player/providers/player_provider.dart';
-import 'package:youtube_daily_digest/features/runs/screens/runs_screen.dart';
-import 'package:youtube_daily_digest/features/videos/widgets/video_actions.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/features/digest/providers/digest_provider.dart';
+import 'package:kavix_learning/features/player/models/play_item.dart';
+import 'package:kavix_learning/features/player/providers/player_provider.dart';
+import 'package:kavix_learning/features/runs/screens/runs_screen.dart';
+import 'package:kavix_learning/features/videos/widgets/video_actions.dart';
+import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class DigestScreen extends ConsumerWidget {
   const DigestScreen({super.key});

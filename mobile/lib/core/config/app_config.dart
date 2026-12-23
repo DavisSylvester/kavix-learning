@@ -27,7 +27,7 @@ class AppConfig {
   );
 
   /// Custom URL scheme; must match `auth0Scheme` in android/app/build.gradle.kts.
-  static const String auth0Scheme = 'ytdigest';
+  static const String auth0Scheme = 'kavixlearning';
 
   static const Set<String> auth0Scopes = {
     'openid',

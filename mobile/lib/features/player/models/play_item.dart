@@ -1,5 +1,5 @@
-import 'package:youtube_daily_digest/features/queue/models/queue_item.dart';
-import 'package:youtube_daily_digest/features/videos/models/video.dart';
+import 'package:kavix_learning/features/queue/models/queue_item.dart';
+import 'package:kavix_learning/features/videos/models/video.dart';
 
 /// Minimal description of something the player can play.
 class PlayItem {

@@ -1,8 +1,11 @@
-# Memory: youtube-daily-digest
+# Memory: kavix-learning (formerly youtube-daily-digest)
 
 Durable facts and decisions. Dates are absolute; times are US Central.
 
 ## Decisions (with reasons)
+- **2026-12-22: full rename to "Kavix Learning"** (owner's request). Domain `kavixlearning.dsylvester.ai`, AWS prefix `kavix-learning` (new stack `kavix-learning-app-prod`; CDK prefix change = new stack, so the old one was scaled to 0 rather than mutated), Android/iOS id `ai.dsylvester.kavixlearning` (owner asked for `kavix-learning`; hyphens are invalid in package ids), Dart package `kavix_learning`, Auth0 scheme `kavixlearning`, GitHub repo `kavix-learning`.
+  - Deliberately **not** renamed: Auth0 API identifier `https://api.youtube-digest.local` and connection `youtube-digest-users` (Auth0 identifiers are immutable), Atlas DB `youtube_digest` (rename = data copy), local Docker volume (would lose local data), Google Cloud project id `yt-sub-digest` (immutable).
+  - Trap: two running stacks both fire the 05:00 digest cron, so the old service must stay at 0 tasks until it is deleted.
 
 - **2026-12-20: merge `../yt-sub-digest` into this repo.** One API, one database, one web app, one mobile app. Subscription
   features (YouTube OAuth, subscriptions run, playlist, unsubscribe, Telegram) now live here; plan in

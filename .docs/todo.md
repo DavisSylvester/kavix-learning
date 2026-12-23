@@ -13,8 +13,9 @@
 - [X] Dependabot fix merged (PR #21) and deployed 2026-12-22 — live site serves the new main bundle; 0 open Dependabot alerts; alarms OK
 - [X] Google OAuth → In production (project `yt-sub-digest`) 2026-12-22 — `/privacy` live (200, Playwright passes vs cloud); Branding home page + privacy links saved; Audience shows "In production" (verification not submitted; fine for owner-only use)
 - [ ] Reconnect YouTube once on https://digest.dsylvester.ai Subscriptions page — the current refresh token was issued in Testing mode and still expires ~2026-12-28; tokens issued now don't expire weekly
-- [ ] Merge PR #22 (`feature/privacy-page`) — already deployed from the branch, so `main` is behind prod until merged
-- [ ] Play tester list has dsylvesteriii@gmail.com but the phone (SM-S166V) is signed in as dsylvesterviii@gmail.com → Play shows "App not available"; owner to pick: add the phone's account to list "Davis only", or add dsylvesteriii to the phone. Sideloaded copies already uninstalled 2026-12-22
+- [X] PR #22 merged 2026-12-22 (`b2e31ea`); `main` matches prod
+- [X] Phone's account dsylvesterviii@gmail.com added to Play list "Davis only" (now 2 users) and the invite accepted on the phone 2026-12-22 18:49 CST (page: "You're a tester")
+- [ ] Install from Play on the phone — at 18:53 CST Play still said "Item not found" (tester access propagating); retry `market://details?id=ai.dsylvester.digest`, then confirm mobile sign-in
 - [ ] Plan the Angular 22 upgrade, then drop the `ui/package.json` overrides (tar, glob, minimatch, css-what, semver@7)
 - [ ] Optional ops: Atlas backups for the shared BJJ cluster (check tier), YouTube API quota watch, missed-run retry if the task restarts at 05:00
 
@@ -47,3 +48,17 @@
 - [ ] Verify mobile sign-in with new package/Auth0 callback — waiting on owner
 - [ ] Back up the Play upload key off this laptop — Drive folder `youtube-digest-play-upload-key` created in dsylvesteriii@gmail.com My Drive (2026-12-22); the browser tool refuses to upload key files, so the owner drags in `.docs/keys/upload-keystore.jks` and `key.properties`
 - [ ] Optional: store listing, privacy policy (/privacy page), app content forms so the app shows its real name instead of "(unreviewed)"
+
+## Rename to Kavix Learning (2026-12-22)
+- [X] Code rename (name, ids, AWS prefix, domain, Dart/Kotlin/iOS packages) — all local checks green
+- [X] Auth0 apps/API renamed and new domain + Android callback allowed — read back via CLI; vault updated
+- [X] Google OAuth client redirect URI + consent branding — "OAuth client saved", "Branding changes saved!"
+- [X] New stack `kavix-learning-app-prod` live at https://kavixlearning.dsylvester.ai — health/ready 200, cloud Playwright 3/3
+- [ ] Confirm the SNS email for topic `kavix-learning-alerts-prod` — waiting on owner (subscription PendingConfirmation)
+- [ ] Create the Play app `ai.dsylvester.kavixlearning` — waiting on owner to accept the two declarations; then internal track + "Davis only" list, owner uploads the AAB
+- [ ] Install the new app on the phone and sign in — after the internal release
+- [ ] Rename GitHub repo to `kavix-learning` and update the remote; owner renames the local folder after the session
+- [ ] Delete old stack `youtube-digest-app-prod` (takes digest.dsylvester.ai offline) — ask the owner first; old service already at 0 tasks
+- [ ] Remove old URLs from Auth0 (`digest.dsylvester.ai`, `ytdigest://…ai.dsylvester.digest`) and the Google client — after the old stack/app are gone
+- [ ] Retire the old Play app `ai.dsylvester.digest` (unpublish) — ask the owner first
+

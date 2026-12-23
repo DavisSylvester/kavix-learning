@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:youtube_daily_digest/features/player/models/play_item.dart';
-import 'package:youtube_daily_digest/features/player/providers/player_provider.dart';
-import 'package:youtube_daily_digest/features/runs/models/run.dart';
-import 'package:youtube_daily_digest/features/runs/providers/runs_provider.dart';
-import 'package:youtube_daily_digest/features/videos/widgets/video_actions.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/features/player/models/play_item.dart';
+import 'package:kavix_learning/features/player/providers/player_provider.dart';
+import 'package:kavix_learning/features/runs/models/run.dart';
+import 'package:kavix_learning/features/runs/providers/runs_provider.dart';
+import 'package:kavix_learning/features/videos/widgets/video_actions.dart';
+import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 Color runStatusColor(Run r) =>
     r.isRunning ? kWarningYellow : (r.isSuccess ? kSuccessGreen : kDangerRed);

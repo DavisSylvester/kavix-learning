@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:youtube_daily_digest/features/videos/models/video_filter.dart';
+import 'package:kavix_learning/features/videos/models/video_filter.dart';
 
 void main() {
   group('VideoFilter.toQuery', () {

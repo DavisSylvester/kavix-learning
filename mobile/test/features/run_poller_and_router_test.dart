@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:youtube_daily_digest/core/auth/auth_provider.dart';
-import 'package:youtube_daily_digest/features/runs/logic/run_poller.dart';
-import 'package:youtube_daily_digest/features/runs/models/run.dart';
-import 'package:youtube_daily_digest/router.dart';
+import 'package:kavix_learning/core/auth/auth_provider.dart';
+import 'package:kavix_learning/features/runs/logic/run_poller.dart';
+import 'package:kavix_learning/features/runs/models/run.dart';
+import 'package:kavix_learning/router.dart';
 
 Run run(String status) => Run(id: 'r', source: 'topic', startedAt: 'x', status: status);
 

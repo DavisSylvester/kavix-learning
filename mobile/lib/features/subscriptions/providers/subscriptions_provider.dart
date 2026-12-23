@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/subscriptions/models/subscription_status.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/subscriptions/models/subscription_status.dart';
 
 final subscriptionStatusProvider =
     FutureProvider.autoDispose<SubscriptionStatus>(

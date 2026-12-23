@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_client.dart';
-import 'package:youtube_daily_digest/core/api/server_status_provider.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
+import 'package:kavix_learning/core/api/api_client.dart';
+import 'package:kavix_learning/core/api/server_status_provider.dart';
+import 'package:kavix_learning/shared/theme.dart';
 
 void showMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context)

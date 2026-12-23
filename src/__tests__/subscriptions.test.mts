@@ -191,6 +191,6 @@ describe('unsubscribe and playlists', () => {
     await h.call('POST', '/v1/queue', { videoId: 'b' }, 'auth0|untitled');
     const res = await h.call('POST', '/v1/queue/playlist', undefined, 'auth0|untitled');
     expect(res.status).toBe(201);
-    expect(h.youtube.playlists.at(-1)?.title).toMatch(/^YouTube Digest \d{4}-\d{2}-\d{2}$/);
+    expect(h.youtube.playlists.at(-1)?.title).toMatch(/^Kavix Learning \d{4}-\d{2}-\d{2}$/);
   });
 });

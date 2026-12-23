@@ -1,5 +1,5 @@
-import 'package:youtube_daily_digest/core/api/json_helpers.dart';
-import 'package:youtube_daily_digest/features/videos/models/video.dart';
+import 'package:kavix_learning/core/api/json_helpers.dart';
+import 'package:kavix_learning/features/videos/models/video.dart';
 
 class Run {
   final String id;

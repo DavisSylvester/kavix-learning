@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/features/player/models/play_item.dart';
-import 'package:youtube_daily_digest/features/player/providers/player_provider.dart';
-import 'package:youtube_daily_digest/features/queue/providers/queue_provider.dart';
-import 'package:youtube_daily_digest/features/videos/providers/videos_provider.dart';
-import 'package:youtube_daily_digest/features/videos/widgets/filter_sheet.dart';
-import 'package:youtube_daily_digest/features/videos/widgets/video_actions.dart';
-import 'package:youtube_daily_digest/features/videos/widgets/video_tile.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/features/player/models/play_item.dart';
+import 'package:kavix_learning/features/player/providers/player_provider.dart';
+import 'package:kavix_learning/features/queue/providers/queue_provider.dart';
+import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
+import 'package:kavix_learning/features/videos/widgets/filter_sheet.dart';
+import 'package:kavix_learning/features/videos/widgets/video_actions.dart';
+import 'package:kavix_learning/features/videos/widgets/video_tile.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class VideosScreen extends ConsumerStatefulWidget {
   const VideosScreen({super.key});

@@ -22,7 +22,7 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { ENV_NAME, resourceName } from './naming';
 
-const DOMAIN_NAME = 'digest.dsylvester.ai';
+const DOMAIN_NAME = 'kavixlearning.dsylvester.ai';
 const SITE_URL = `https://${DOMAIN_NAME}`;
 const HOSTED_ZONE_ID = 'Z084603532M2PA5E3QFC8';
 const HOSTED_ZONE_NAME = 'dsylvester.ai';
@@ -57,7 +57,7 @@ export class AppStack extends Stack {
     super(scope, id, props);
 
     // ---- UI build must exist (built by the owner before deploy) ----
-    const uiDist: string = path.resolve(__dirname, '../../../ui/dist/youtube-daily-digest-ui/browser');
+    const uiDist: string = path.resolve(__dirname, '../../../ui/dist/kavix-learning-ui/browser');
     if (!fs.existsSync(path.join(uiDist, 'index.html'))) {
       throw new Error(`UI build not found at ${uiDist}. Run "npx ng build" in ui/ before synth/deploy.`);
     }
@@ -65,7 +65,7 @@ export class AppStack extends Stack {
     // ---- Secrets ----
     const appSecret: secretsmanager.Secret = new secretsmanager.Secret(this, 'AppSecret', {
       secretName: resourceName('app'),
-      description: 'youtube-daily-digest runtime secrets. Fill values with put-secret-value.',
+      description: 'kavix-learning runtime secrets. Fill values with put-secret-value.',
       removalPolicy: RemovalPolicy.RETAIN,
       generateSecretString: {
         secretStringTemplate: JSON.stringify(Object.fromEntries(APP_SECRET_KEYS.map((k: string) => [k, '']))),
@@ -125,7 +125,7 @@ export class AppStack extends Stack {
     });
 
     const logGroup: logs.LogGroup = new logs.LogGroup(this, 'ApiLogs', {
-      logGroupName: `/youtube-digest/api-${ENV_NAME}`,
+      logGroupName: `/kavix-learning/api-${ENV_NAME}`,
       retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: RemovalPolicy.DESTROY,
     });
@@ -337,7 +337,7 @@ export class AppStack extends Stack {
     // ---- Alarms -> SNS (email) ----
     const alertsTopic: sns.Topic = new sns.Topic(this, 'AlertsTopic', {
       topicName: resourceName('alerts'),
-      displayName: 'YouTube Digest alerts',
+      displayName: 'Kavix Learning alerts',
     });
     if (props.alarmEmail) {
       // The owner must click "Confirm subscription" in the email AWS sends.

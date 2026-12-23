@@ -9,7 +9,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    // E2E_BASE_URL=https://digest.dsylvester.ai runs the suite against the AWS deployment.
+    // E2E_BASE_URL=https://kavixlearning.dsylvester.ai runs the suite against the AWS deployment.
     baseURL: process.env['E2E_BASE_URL'] ?? 'http://localhost:4200',
     video: 'retain-on-failure',
     trace: 'retain-on-failure',
