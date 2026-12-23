@@ -27,7 +27,7 @@ PR #20 is merged (2026-12-22). Next: owner confirms the SNS alert email and swit
 - UI: Auth0 login, guard, interceptor, v2 pages; `ui/angular.json` budgets raised.
 - Mobile: Auth0, Dio interceptor, all features, YouTube player overlay; Android minSdk 26; debug-only cleartext config.
 - e2e: `playwright.config.ts` honours `E2E_BASE_URL`.
-- `infra/aws/`: single stack `kavix-learning-app-prod` (old `youtube-digest-app-prod` scaled to 0 on 2026-12-22, pending deletion) (VPC, ALB, Fargate, S3 + CloudFront, ACM, Route 53, secrets).
+- `infra/aws/`: single stack `kavix-learning-app-prod` (old `youtube-digest-app-prod` deleted 2026-12-23; digest.dsylvester.ai is offline) (VPC, ALB, Fargate, S3 + CloudFront, ACM, Route 53, secrets).
 - `.gitignore`: `.env.*.local`, `infra/aws/cdk.out`, `.config/`, `.claude/*settings*.json`.
 
 ## Commands

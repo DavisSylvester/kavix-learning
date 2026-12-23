@@ -82,3 +82,5 @@ Durable facts and decisions. Dates are absolute; times are US Central.
   without a token; `pages-smoke` passes against the cloud (`E2E_BASE_URL`).
 - Cloud ranked search verified 2026-12-21: aluminum e2e passed, ranked by Claude (key from `.env` `ANTHROPIC_API_KEY_DAVIS`).
 - **Not verified in the cloud:** Google OAuth connect (redirect URI not added yet), the 05:00 daily digest cron.
+
+- **Two search windows (2026-12-23).** The daily job searches since the last successful run (capped at maxAgeDays) so digests do not repeat; a search the user starts (`POST /v1/topics/:id/search`) always covers the full maxAgeDays window. Before this split, a repeat manual search only looked back to the previous run and found 0.

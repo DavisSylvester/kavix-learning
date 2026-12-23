@@ -29,13 +29,23 @@ export class TopicRunnerService {
     return floor ?? new Date(now.getTime() - DAY_MS);
   }
 
-  /** Starts a run and returns its id; the work continues in the background. */
+  /**
+   * The window for a search the user starts: the topic's whole `maxAgeDays` window, so asking for
+   * "the last 365 days" always means that, even right after another run. Without a limit it behaves
+   * like the daily job (since the last successful run).
+   */
+  public manualPublishedAfterFor(topic: Topic, lastSuccess: Date | null, now: Date): Date {
+    if (topic.maxAgeDays !== null) return new Date(now.getTime() - topic.maxAgeDays * DAY_MS);
+    return this.publishedAfterFor(topic, lastSuccess, now);
+  }
+
+  /** Starts a user-requested run and returns its id; the work continues in the background. */
   public async start(topicId: string): Promise<{ runId: string } | null> {
     const topic = await this.deps.topics.findById(topicId);
     if (!topic) return null;
     const runId = randomUUID();
     const now = (this.deps.now ?? (() => new Date()))();
-    const publishedAfter = this.publishedAfterFor(topic, await this.deps.runs.lastSuccessFinishedAt('topic', topic.id), now);
+    const publishedAfter = this.manualPublishedAfterFor(topic, await this.deps.runs.lastSuccessFinishedAt('topic', topic.id), now);
     await this.deps.runs.start({ _id: runId, source: 'topic', topicId: topic.id, topicName: topic.name, publishedAfter });
     this.execute(runId, topic, publishedAfter).catch((err: unknown) => {
       logger.error('Topic run crashed', { runId, err: err instanceof Error ? err.message : String(err) });
