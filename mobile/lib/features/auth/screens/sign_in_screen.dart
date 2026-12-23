@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/auth/auth_provider.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
+import 'package:kavix_learning/core/auth/auth_provider.dart';
+import 'package:kavix_learning/shared/theme.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -32,7 +32,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               children: [
                 const Icon(Icons.play_circle_fill, size: 72, color: kPrimaryRed),
                 const SizedBox(height: 16),
-                Text('YouTube Daily Digest', style: Theme.of(context).textTheme.headlineSmall),
+                Text('Kavix Learning', style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 const Text('Sign in to continue', style: TextStyle(color: kMutedGray)),
                 const SizedBox(height: 32),

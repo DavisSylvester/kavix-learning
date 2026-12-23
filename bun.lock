@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "youtube-daily-digest",
+      "name": "kavix-learning",
       "dependencies": {
         "@anthropic-ai/sdk": "^1.23.0",
         "@elysiajs/cors": "^1.4.1",

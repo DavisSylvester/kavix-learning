@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:youtube_daily_digest/features/videos/widgets/filter_sheet.dart';
+import 'package:kavix_learning/features/videos/widgets/filter_sheet.dart';
 
 const List<int> kMaxAgePresets = [7, 30, 90, 365];
 

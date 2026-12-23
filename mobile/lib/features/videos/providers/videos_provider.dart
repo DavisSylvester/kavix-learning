@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/videos/models/video.dart';
-import 'package:youtube_daily_digest/features/videos/models/video_filter.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/videos/models/video.dart';
+import 'package:kavix_learning/features/videos/models/video_filter.dart';
 
 final videoFilterProvider =
     StateProvider<VideoFilter>((ref) => const VideoFilter());

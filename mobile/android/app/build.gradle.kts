@@ -18,7 +18,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     // Kotlin source package only; the installed app id is applicationId below.
-    namespace = "com.davisylvester.youtube_daily_digest"
+    namespace = "ai.dsylvester.kavixlearning"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -32,18 +32,18 @@ android {
     }
 
     defaultConfig {
-        // Google Play package name: permanent once uploaded (chosen 2026-12-21).
-        applicationId = "ai.dsylvester.digest"
+        // Google Play package name: permanent once uploaded (ai.dsylvester.digest until the 2026-12-22 rename).
+        applicationId = "ai.dsylvester.kavixlearning"
         // auth0_flutter requires API 26+.
         minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // Auth0 web auth: custom-scheme callback
-        // ytdigest://auth-mgmt-it.us.auth0.com/android/<applicationId>/callback
+        // kavixlearning://auth-mgmt-it.us.auth0.com/android/<applicationId>/callback
         manifestPlaceholders += mapOf(
             "auth0Domain" to "auth-mgmt-it.us.auth0.com",
-            "auth0Scheme" to "ytdigest",
+            "auth0Scheme" to "kavixlearning",
         )
     }
 

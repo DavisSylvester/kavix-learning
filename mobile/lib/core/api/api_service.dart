@@ -1,16 +1,16 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_client.dart';
-import 'package:youtube_daily_digest/core/api/json_helpers.dart';
-import 'package:youtube_daily_digest/core/auth/auth_provider.dart';
-import 'package:youtube_daily_digest/features/digest/models/digest.dart';
-import 'package:youtube_daily_digest/features/manage/models/block_entry.dart';
-import 'package:youtube_daily_digest/features/queue/models/queue_item.dart';
-import 'package:youtube_daily_digest/features/runs/models/run.dart';
-import 'package:youtube_daily_digest/features/subscriptions/models/subscription_status.dart';
-import 'package:youtube_daily_digest/features/topics/models/topic.dart';
-import 'package:youtube_daily_digest/features/videos/models/video.dart';
-import 'package:youtube_daily_digest/features/videos/models/video_filter.dart';
+import 'package:kavix_learning/core/api/api_client.dart';
+import 'package:kavix_learning/core/api/json_helpers.dart';
+import 'package:kavix_learning/core/auth/auth_provider.dart';
+import 'package:kavix_learning/features/digest/models/digest.dart';
+import 'package:kavix_learning/features/manage/models/block_entry.dart';
+import 'package:kavix_learning/features/queue/models/queue_item.dart';
+import 'package:kavix_learning/features/runs/models/run.dart';
+import 'package:kavix_learning/features/subscriptions/models/subscription_status.dart';
+import 'package:kavix_learning/features/topics/models/topic.dart';
+import 'package:kavix_learning/features/videos/models/video.dart';
+import 'package:kavix_learning/features/videos/models/video_filter.dart';
 
 final dioProvider = Provider<Dio>((ref) {
   return createDioClient(

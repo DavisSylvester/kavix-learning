@@ -1,4 +1,4 @@
-import 'package:youtube_daily_digest/features/player/models/play_item.dart';
+import 'package:kavix_learning/features/player/models/play_item.dart';
 
 /// Pure, immutable playback order + cursor. All queue/auto-advance rules live
 /// here so they can be unit tested without a player or network.

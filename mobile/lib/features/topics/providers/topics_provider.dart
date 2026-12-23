@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/runs/logic/run_poller.dart';
-import 'package:youtube_daily_digest/features/runs/models/run.dart';
-import 'package:youtube_daily_digest/features/topics/models/topic.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/runs/logic/run_poller.dart';
+import 'package:kavix_learning/features/runs/models/run.dart';
+import 'package:kavix_learning/features/topics/models/topic.dart';
 
 /// topicId -> latest polled run while a "Search now" is in flight.
 final searchProgressProvider =

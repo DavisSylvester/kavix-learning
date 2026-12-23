@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:youtube_daily_digest/core/api/auth_interceptor.dart';
+import 'package:kavix_learning/core/api/auth_interceptor.dart';
 
 /// Replies 200 only when the bearer token equals [validToken]; otherwise 401.
 /// Never touches the network.

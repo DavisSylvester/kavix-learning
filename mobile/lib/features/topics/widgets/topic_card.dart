@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:youtube_daily_digest/features/topics/models/topic.dart';
-import 'package:youtube_daily_digest/features/topics/providers/topics_provider.dart';
-import 'package:youtube_daily_digest/features/topics/widgets/topic_dialogs.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/features/topics/models/topic.dart';
+import 'package:kavix_learning/features/topics/providers/topics_provider.dart';
+import 'package:kavix_learning/features/topics/widgets/topic_dialogs.dart';
+import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class TopicCard extends ConsumerWidget {
   final Topic topic;

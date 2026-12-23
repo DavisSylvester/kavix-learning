@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "youtube-daily-digest-ui": {
+    "kavix-learning-ui": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -18,7 +18,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "outputPath": "dist/youtube-daily-digest-ui",
+            "outputPath": "dist/kavix-learning-ui",
             "index": "src/index.html",
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
@@ -54,10 +54,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "youtube-daily-digest-ui:build:production"
+              "buildTarget": "kavix-learning-ui:build:production"
             },
             "development": {
-              "buildTarget": "youtube-daily-digest-ui:build:development",
+              "buildTarget": "kavix-learning-ui:build:development",
               "proxyConfig": "proxy.conf.json"
             }
           },

@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:youtube_daily_digest/features/videos/models/video.dart';
-import 'package:youtube_daily_digest/shared/theme.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/features/videos/models/video.dart';
+import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 String formatPublished(String iso) {
   final d = DateTime.tryParse(iso)?.toLocal();

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:youtube_daily_digest/core/api/api_client.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/player/models/play_item.dart';
-import 'package:youtube_daily_digest/features/player/providers/player_provider.dart';
-import 'package:youtube_daily_digest/features/queue/providers/queue_provider.dart';
-import 'package:youtube_daily_digest/features/videos/models/video.dart';
-import 'package:youtube_daily_digest/features/videos/providers/videos_provider.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/core/api/api_client.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/player/models/play_item.dart';
+import 'package:kavix_learning/features/player/providers/player_provider.dart';
+import 'package:kavix_learning/features/queue/providers/queue_provider.dart';
+import 'package:kavix_learning/features/videos/models/video.dart';
+import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 Future<void> openInYouTube(BuildContext context, PlayItem item) async {
   final ok = await launchUrl(

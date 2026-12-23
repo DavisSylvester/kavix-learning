@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/features/topics/providers/topics_provider.dart';
-import 'package:youtube_daily_digest/features/topics/widgets/topic_card.dart';
-import 'package:youtube_daily_digest/features/topics/widgets/topic_dialogs.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/features/topics/providers/topics_provider.dart';
+import 'package:kavix_learning/features/topics/widgets/topic_card.dart';
+import 'package:kavix_learning/features/topics/widgets/topic_dialogs.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class TopicsScreen extends ConsumerWidget {
   const TopicsScreen({super.key});

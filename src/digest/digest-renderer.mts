@@ -31,7 +31,7 @@ export class DigestRenderer {
     const html = `<!doctype html>
 <html><body style="font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:auto;padding:24px;background:#fafafa;color:#222;">
 <h1 style="margin:0 0 4px;font-size:24px;">${esc(input.title)}</h1>
-<p style="margin:0 0 16px;color:#666;">${esc(input.dateLabel)} · <a href="${esc(this.webBaseUrl)}">Open YouTube Digest</a></p>
+<p style="margin:0 0 16px;color:#666;">${esc(input.dateLabel)} · <a href="${esc(this.webBaseUrl)}">Open Kavix Learning</a></p>
 ${sections}
 </body></html>`;
     const lines: string[] = [input.title, input.dateLabel];

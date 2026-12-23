@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});

@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/auth/auth_service.dart';
+import 'package:kavix_learning/core/auth/auth_service.dart';
 
 final authServiceProvider = Provider<AuthService>((ref) => Auth0AuthService());
 

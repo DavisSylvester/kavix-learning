@@ -1,8 +1,8 @@
 {
-  "name": "youtube-digest-infra",
+  "name": "kavix-learning-infra",
   "version": "0.1.0",
   "private": true,
-  "description": "AWS CDK infrastructure for youtube-daily-digest",
+  "description": "AWS CDK infrastructure for kavix-learning",
   "scripts": {
     "cdk": "cdk",
     "typecheck": "tsc --noEmit",

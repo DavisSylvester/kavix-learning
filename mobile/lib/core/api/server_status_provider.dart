@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
 
 enum ServerStatus { checking, ready, down }
 

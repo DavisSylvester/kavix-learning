@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:youtube_daily_digest/core/auth/auth_provider.dart';
-import 'package:youtube_daily_digest/features/auth/screens/sign_in_screen.dart';
-import 'package:youtube_daily_digest/features/digest/screens/digest_screen.dart';
-import 'package:youtube_daily_digest/features/manage/screens/manage_screen.dart';
-import 'package:youtube_daily_digest/features/player/providers/player_provider.dart';
-import 'package:youtube_daily_digest/features/player/widgets/player_overlay.dart';
-import 'package:youtube_daily_digest/features/queue/providers/queue_provider.dart';
-import 'package:youtube_daily_digest/features/queue/screens/queue_screen.dart';
-import 'package:youtube_daily_digest/features/runs/screens/runs_screen.dart';
-import 'package:youtube_daily_digest/features/runs/screens/stats_screen.dart';
-import 'package:youtube_daily_digest/features/settings/screens/more_screen.dart';
-import 'package:youtube_daily_digest/features/settings/screens/settings_screen.dart';
-import 'package:youtube_daily_digest/features/subscriptions/screens/subscriptions_screen.dart';
-import 'package:youtube_daily_digest/features/topics/providers/topics_provider.dart';
-import 'package:youtube_daily_digest/features/topics/screens/topics_screen.dart';
-import 'package:youtube_daily_digest/features/videos/providers/videos_provider.dart';
-import 'package:youtube_daily_digest/features/videos/screens/videos_screen.dart';
+import 'package:kavix_learning/core/auth/auth_provider.dart';
+import 'package:kavix_learning/features/auth/screens/sign_in_screen.dart';
+import 'package:kavix_learning/features/digest/screens/digest_screen.dart';
+import 'package:kavix_learning/features/manage/screens/manage_screen.dart';
+import 'package:kavix_learning/features/player/providers/player_provider.dart';
+import 'package:kavix_learning/features/player/widgets/player_overlay.dart';
+import 'package:kavix_learning/features/queue/providers/queue_provider.dart';
+import 'package:kavix_learning/features/queue/screens/queue_screen.dart';
+import 'package:kavix_learning/features/runs/screens/runs_screen.dart';
+import 'package:kavix_learning/features/runs/screens/stats_screen.dart';
+import 'package:kavix_learning/features/settings/screens/more_screen.dart';
+import 'package:kavix_learning/features/settings/screens/settings_screen.dart';
+import 'package:kavix_learning/features/subscriptions/screens/subscriptions_screen.dart';
+import 'package:kavix_learning/features/topics/providers/topics_provider.dart';
+import 'package:kavix_learning/features/topics/screens/topics_screen.dart';
+import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
+import 'package:kavix_learning/features/videos/screens/videos_screen.dart';
 
 /// Where an unauthenticated / authenticated user should be sent, or null to
 /// stay. Pure so it can be unit tested.

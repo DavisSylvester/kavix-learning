@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:youtube_daily_digest/core/api/api_service.dart';
-import 'package:youtube_daily_digest/features/manage/providers/blocks_provider.dart';
-import 'package:youtube_daily_digest/features/videos/providers/videos_provider.dart';
-import 'package:youtube_daily_digest/shared/widgets/common.dart';
+import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/manage/providers/blocks_provider.dart';
+import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
+import 'package:kavix_learning/shared/widgets/common.dart';
 
 class ManageScreen extends ConsumerWidget {
   const ManageScreen({super.key});

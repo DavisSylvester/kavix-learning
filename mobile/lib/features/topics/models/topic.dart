@@ -1,5 +1,5 @@
-import 'package:youtube_daily_digest/core/api/json_helpers.dart';
-import 'package:youtube_daily_digest/features/runs/models/run.dart';
+import 'package:kavix_learning/core/api/json_helpers.dart';
+import 'package:kavix_learning/features/runs/models/run.dart';
 
 class TopicQuery {
   final String id;

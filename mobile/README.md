@@ -1,4 +1,4 @@
-# YouTube Daily Digest (mobile)
+# Kavix Learning (mobile)
 
 Flutter app (Riverpod, Dio, go_router) at feature parity with the web UI: topics, videos, server-backed
 queue, in-app YouTube player, runs, stats, blocks, digest and subscriptions. Backend contract:
@@ -36,9 +36,9 @@ Cleartext HTTP is allowed only in debug/profile builds and only for `10.0.2.2`, 
 
 ## Auth0 setup
 
-- Application type **Native**, Authorization Code + PKCE, no secret. Custom scheme `ytdigest`.
+- Application type **Native**, Authorization Code + PKCE, no secret. Custom scheme `kavixlearning`.
 - Allowed Callback and Logout URL:
-  `ytdigest://auth-mgmt-it.us.auth0.com/android/com.davisylvester.youtube_daily_digest/callback`
+  `kavixlearning://auth-mgmt-it.us.auth0.com/android/ai.dsylvester.kavixlearning/callback`
 - `android/app/build.gradle.kts` sets `manifestPlaceholders` `auth0Domain` / `auth0Scheme`; `minSdk` is 26
   (required by `auth0_flutter`).
 - Scopes `openid profile email offline_access` so the credentials manager can refresh silently. The Dio

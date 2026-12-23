@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:youtube_daily_digest/features/player/models/play_item.dart';
-import 'package:youtube_daily_digest/features/queue/logic/playback_list.dart';
+import 'package:kavix_learning/features/player/models/play_item.dart';
+import 'package:kavix_learning/features/queue/logic/playback_list.dart';
 
 PlayItem item(String id) => PlayItem(videoId: id, title: 'Video $id');
 

@@ -31,7 +31,7 @@ export function createApp(c: Container) {
     .use(openapi({
       path: '/swagger',
       documentation: {
-        info: { title: 'YouTube Daily Digest API', version: '2.0.0' },
+        info: { title: 'Kavix Learning API', version: '2.0.0' },
         components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
         security: [{ bearer: [] }],
       },
@@ -58,7 +58,7 @@ export function createApp(c: Container) {
       }
       const saved = await c.ratings.submit(query.v, rating, query.t || null, null, null);
       if (!saved) return status(404, '<p>That video is no longer in your digest.</p>');
-      return `<p>Thanks, rated ${rating}/5.</p><p><a href="${c.env.WEB_BASE_URL}">Open YouTube Digest</a></p>`;
+      return `<p>Thanks, rated ${rating}/5.</p><p><a href="${c.env.WEB_BASE_URL}">Open Kavix Learning</a></p>`;
     }, {
       query: t.Object({ v: t.String(), t: t.String(), r: t.String(), s: t.String() }),
       detail: { tags: ['Ratings'], summary: 'One-click rating from a digest email (HMAC-signed link, no sign-in)' },

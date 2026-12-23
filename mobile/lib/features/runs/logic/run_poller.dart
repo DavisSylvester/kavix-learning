@@ -1,4 +1,4 @@
-import 'package:youtube_daily_digest/features/runs/models/run.dart';
+import 'package:kavix_learning/features/runs/models/run.dart';
 
 typedef RunFetcher = Future<Run> Function(String runId);
 

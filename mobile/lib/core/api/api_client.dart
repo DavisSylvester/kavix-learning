@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:youtube_daily_digest/core/api/auth_interceptor.dart';
-import 'package:youtube_daily_digest/core/auth/auth_service.dart';
-import 'package:youtube_daily_digest/core/config/app_config.dart';
+import 'package:kavix_learning/core/api/auth_interceptor.dart';
+import 'package:kavix_learning/core/auth/auth_service.dart';
+import 'package:kavix_learning/core/config/app_config.dart';
 
 BaseOptions _baseOptions(String baseUrl) => BaseOptions(
       baseUrl: baseUrl,

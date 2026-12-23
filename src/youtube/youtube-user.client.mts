@@ -62,7 +62,7 @@ export class YouTubeUserClient implements IYouTubeUserClient {
     const youtube = await this.youtube();
     const res = await youtube.playlists.insert({
       part: ['snippet', 'status'],
-      requestBody: { snippet: { title, description: 'Created by YouTube Daily Digest' }, status: { privacyStatus: 'private' } },
+      requestBody: { snippet: { title, description: 'Created by Kavix Learning' }, status: { privacyStatus: 'private' } },
     });
     const playlistId = res.data.id;
     if (!playlistId) throw new Error('YouTube did not return a playlist id');
