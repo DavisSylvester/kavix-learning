@@ -27,7 +27,7 @@ PR #20 is merged (2026-12-22). Next: owner confirms the SNS alert email and swit
 - UI: Auth0 login, guard, interceptor, v2 pages; `ui/angular.json` budgets raised.
 - Mobile: Auth0, Dio interceptor, all features, YouTube player overlay; Android minSdk 26; debug-only cleartext config.
 - e2e: `playwright.config.ts` honours `E2E_BASE_URL`.
-- `infra/aws/`: single stack `kavix-learning-app-prod` (old `youtube-digest-app-prod` deleted 2026-12-23; digest.dsylvester.ai is offline) (VPC, ALB, Fargate, S3 + CloudFront, ACM, Route 53, secrets).
+- `infra/aws/`: single stack `kavix-learning-app-prod` (old `youtube-digest-app-prod` deleted 2026-12-23; digest.dsylvester.ai is offline) (Lambda api + worker functions, EventBridge Scheduler, S3 + CloudFront, ACM, Route 53, secrets; no VPC/ALB/ECS since 2026-12-23).
 - `.gitignore`: `.env.*.local`, `infra/aws/cdk.out`, `.config/`, `.claude/*settings*.json`.
 
 ## Commands
@@ -57,7 +57,9 @@ USB phone over the local API instead of the cloud: `adb reverse tcp:3101 tcp:310
 - **Topic**: a saved search with queries, priority and `maxAgeDays`. **Run**: one execution of a topic's queries.
 - **Local AI server**: the llama.cpp server on the LAN; code and env still accept the old `OLLAMA_BASE_URL` name.
 - **Subscriptions run**: ranks new uploads from the owner's YouTube subscriptions (needs Google OAuth).
-- **Origin verify**: the `X-Origin-Verify` header CloudFront adds; the ALB returns 403 without it.
+- **Origin verify**: the `X-Origin-Verify` header CloudFront adds; the API Lambda returns 403 without it (except `/health`).
+- **Worker**: the `kavix-learning-worker-prod` Lambda that runs searches, subscription runs and the 05:00 digest (`POST /events`).
+- **Dispatcher**: `IJobDispatcher`; Lambda invoke in AWS (`WORKER_FUNCTION_NAME` set), in-process locally.
 
 ## Rules and patterns
 

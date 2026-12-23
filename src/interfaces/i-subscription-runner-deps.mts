@@ -1,4 +1,4 @@
-import type { IDigestNotifier, IVideoExclusions, IYouTubeUserClient } from './index.mjs';
+import type { IDigestNotifier, IJobDispatcher, IVideoExclusions, IYouTubeUserClient } from './index.mjs';
 import type { VideosRepository } from '../repository/videos.repository.mjs';
 import type { RunsRepository } from '../repository/runs.repository.mjs';
 import type { PreferencesRepository } from '../repository/preferences.repository.mjs';
@@ -20,5 +20,7 @@ export interface ISubscriptionRunnerDeps {
   renderer: DigestRenderer;
   notifiers: IDigestNotifier[];
   reportsDir: string;
+  /** Where a user-started run executes (in-process or the worker Lambda). */
+  dispatcher: IJobDispatcher;
   now?: () => Date;
 }

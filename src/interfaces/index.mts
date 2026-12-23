@@ -19,3 +19,5 @@ export type { ISubscription } from './i-subscription.mjs';
 export type { IYouTubeUserClient } from './i-youtube-user-client.mjs';
 export type { IGoogleOAuth } from './i-google-oauth.mjs';
 export type { ISubscriptionRunnerDeps } from './i-subscription-runner-deps.mjs';
+export type { IJobDispatcher } from './i-job-dispatcher.mjs';
+export type { ILambdaInvoker } from './i-lambda-invoker.mjs';

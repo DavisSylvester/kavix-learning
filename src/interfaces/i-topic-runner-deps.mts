@@ -1,4 +1,4 @@
-import type { IDigestNotifier, IVideoSearch } from './index.mjs';
+import type { IDigestNotifier, IJobDispatcher, IVideoSearch } from './index.mjs';
 import type { TopicsRepository } from '../repository/topics.repository.mjs';
 import type { VideosRepository } from '../repository/videos.repository.mjs';
 import type { RunsRepository } from '../repository/runs.repository.mjs';
@@ -17,5 +17,7 @@ export interface ITopicRunnerDeps {
   renderer: DigestRenderer;
   notifiers: IDigestNotifier[];
   reportsDir: string;
+  /** Where a user-started run executes (in-process or the worker Lambda). */
+  dispatcher: IJobDispatcher;
   now?: () => Date;
 }

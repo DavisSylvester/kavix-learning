@@ -33,10 +33,25 @@ export class SubscriptionRunnerService {
   public async start(): Promise<{ runId: string } | null> {
     const prepared = await this.prepare();
     if (!prepared) return null;
-    this.execute(prepared.runId, prepared.publishedAfter).catch((err: unknown) => {
-      logger.error('Subscription run crashed', { runId: prepared.runId, err: err instanceof Error ? err.message : String(err) });
-    });
-    return { runId: prepared.runId };
+    const { runId, publishedAfter } = prepared;
+    try {
+      await this.deps.dispatcher.dispatch(
+        { type: 'subscription', runId, publishedAfter: publishedAfter.toISOString() },
+        async (): Promise<void> => this.execute(runId, publishedAfter),
+      );
+    } catch (err: unknown) {
+      const message: string = err instanceof Error ? err.message : String(err);
+      logger.error('Could not start subscription run', { runId, err: message });
+      await this.deps.runs.finish(runId, {
+        status: 'failed', discoveredCount: 0, shortlistedCount: 0, emailedCount: 0, ranker: null, rankerNote: null, htmlPath: null, error: message,
+      });
+    }
+    return { runId };
+  }
+
+  /** Runs a run that `start()` already recorded (the worker side). */
+  public async runPrepared(runId: string, publishedAfter: Date): Promise<void> {
+    await this.execute(runId, publishedAfter);
   }
 
   /** Runs to completion (daily job). Null when YouTube is not connected. */

@@ -47,10 +47,32 @@ export class TopicRunnerService {
     const now = (this.deps.now ?? (() => new Date()))();
     const publishedAfter = this.manualPublishedAfterFor(topic, await this.deps.runs.lastSuccessFinishedAt('topic', topic.id), now);
     await this.deps.runs.start({ _id: runId, source: 'topic', topicId: topic.id, topicName: topic.name, publishedAfter });
-    this.execute(runId, topic, publishedAfter).catch((err: unknown) => {
-      logger.error('Topic run crashed', { runId, err: err instanceof Error ? err.message : String(err) });
-    });
+    try {
+      await this.deps.dispatcher.dispatch(
+        { type: 'topic', runId, topicId: topic.id, publishedAfter: publishedAfter.toISOString() },
+        async (): Promise<void> => this.execute(runId, topic, publishedAfter),
+      );
+    } catch (err: unknown) {
+      const message: string = err instanceof Error ? err.message : String(err);
+      logger.error('Could not start topic run', { runId, err: message });
+      await this.deps.runs.finish(runId, {
+        status: 'failed', discoveredCount: 0, shortlistedCount: 0, emailedCount: 0, ranker: null, rankerNote: null, htmlPath: null, error: message,
+      });
+    }
     return { runId };
+  }
+
+  /** Runs a run that `start()` already recorded (the worker side). False when the topic is gone. */
+  public async runPrepared(runId: string, topicId: string, publishedAfter: Date): Promise<boolean> {
+    const topic = await this.deps.topics.findById(topicId);
+    if (!topic) {
+      await this.deps.runs.finish(runId, {
+        status: 'failed', discoveredCount: 0, shortlistedCount: 0, emailedCount: 0, ranker: null, rankerNote: null, htmlPath: null, error: 'Topic not found',
+      });
+      return false;
+    }
+    await this.execute(runId, topic, publishedAfter);
+    return true;
   }
 
   /** Runs to completion (used by the daily job). */

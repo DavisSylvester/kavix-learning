@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, Duration, RemovalPolicy, Stack, TimeZone, type StackProps } from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
@@ -8,11 +8,10 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
-import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
-import * as ecs from 'aws-cdk-lib/aws-ecs';
-import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
-import * as iam from 'aws-cdk-lib/aws-iam';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as scheduler from 'aws-cdk-lib/aws-scheduler';
+import * as schedulerTargets from 'aws-cdk-lib/aws-scheduler-targets';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
@@ -26,10 +25,10 @@ const DOMAIN_NAME = 'kavixlearning.dsylvester.ai';
 const SITE_URL = `https://${DOMAIN_NAME}`;
 const HOSTED_ZONE_ID = 'Z084603532M2PA5E3QFC8';
 const HOSTED_ZONE_NAME = 'dsylvester.ai';
-const CONTAINER_PORT = 3101;
+const APP_PORT = 3101;
 const ORIGIN_VERIFY_HEADER = 'X-Origin-Verify';
 
-// Keys of the single JSON app secret; each becomes its own container env var.
+// Keys of the single JSON app secret. The app reads the secret at start-up (APP_SECRET_ARN).
 const APP_SECRET_KEYS = [
   'MONGO_URI',
   'YOUTUBE_API_KEY',
@@ -42,11 +41,10 @@ const APP_SECRET_KEYS = [
   'RESEND_API_KEY',
 ] as const;
 
-// Paths routed to the API (ALB) instead of S3.
+// Paths routed to the API Lambda instead of S3.
 const API_PATH_PATTERNS: readonly string[] = ['/v1/*', '/oauth/*', '/rate*', '/swagger*', '/health', '/ready'];
 
 export interface AppStackProps extends StackProps {
-  desiredCount: number;
   /** Email subscribed to the alerts topic. Passed at deploy time (`-c alarmEmail=...`), never committed. */
   alarmEmail?: string;
 }
@@ -77,7 +75,7 @@ export class AppStack extends Stack {
 
     const originVerifySecret: secretsmanager.Secret = new secretsmanager.Secret(this, 'OriginVerifySecret', {
       secretName: resourceName('origin-verify'),
-      description: 'Shared secret CloudFront sends to the ALB in X-Origin-Verify.',
+      description: 'Shared secret CloudFront sends to the API Lambda in X-Origin-Verify.',
       removalPolicy: RemovalPolicy.RETAIN,
       generateSecretString: {
         secretStringTemplate: '{}',
@@ -87,163 +85,97 @@ export class AppStack extends Stack {
       },
     });
     // Resolved at deploy time through a CloudFormation dynamic reference, so the value is not in the
-    // template, but it is visible to anyone who can read the CloudFront/ALB config. It only gates
-    // origin access (defence in depth on top of the prefix list), so this is acceptable.
+    // template, but it is visible to anyone who can read the CloudFront or Lambda config. It only gates
+    // origin access (requests that skip CloudFront get 403), so this is acceptable.
     const originVerifyValue: string = originVerifySecret.secretValueFromJson('value').unsafeUnwrap();
 
-    // ---- Network (public subnets only, no NAT) ----
-    const vpc: ec2.Vpc = new ec2.Vpc(this, 'Vpc', {
-      vpcName: resourceName('vpc'),
-      maxAzs: 2,
-      natGateways: 0,
-      subnetConfiguration: [{ name: 'public', subnetType: ec2.SubnetType.PUBLIC, cidrMask: 24 }],
-    });
-
-    const albSg: ec2.SecurityGroup = new ec2.SecurityGroup(this, 'AlbSg', {
-      vpc,
-      securityGroupName: resourceName('alb-sg'),
-      description: 'ALB: HTTP from CloudFront origin-facing prefix list only',
-      allowAllOutbound: true,
-    });
-    const cloudFrontPrefixList: ec2.IPrefixList = ec2.PrefixList.fromLookup(this, 'CloudFrontPrefixList', {
-      prefixListName: 'com.amazonaws.global.cloudfront.origin-facing',
-    });
-    albSg.addIngressRule(ec2.Peer.prefixList(cloudFrontPrefixList.prefixListId), ec2.Port.tcp(80), 'CloudFront origin-facing');
-
-    const serviceSg: ec2.SecurityGroup = new ec2.SecurityGroup(this, 'ServiceSg', {
-      vpc,
-      securityGroupName: resourceName('api-sg'),
-      description: 'API tasks: container port from the ALB only',
-      allowAllOutbound: true,
-    });
-    serviceSg.addIngressRule(albSg, ec2.Port.tcp(CONTAINER_PORT), 'ALB to API');
-
-    // ---- ECS ----
-    const cluster: ecs.Cluster = new ecs.Cluster(this, 'Cluster', {
-      clusterName: resourceName('cluster'),
-      vpc,
-    });
-
+    // API function logs (the group the ECS task used, kept so log history and filters carry over).
     const logGroup: logs.LogGroup = new logs.LogGroup(this, 'ApiLogs', {
       logGroupName: `/kavix-learning/api-${ENV_NAME}`,
       retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    const ecsTasks: iam.ServicePrincipal = new iam.ServicePrincipal('ecs-tasks.amazonaws.com');
-    const taskRole: iam.Role = new iam.Role(this, 'TaskRole', {
-      roleName: resourceName('api-task'),
-      assumedBy: ecsTasks,
+    // Settings for both Lambda functions (secrets are read from Secrets Manager at start-up).
+    const appEnv: Record<string, string> = {
+      NODE_ENV: 'production',
+      PORT: String(APP_PORT),
+      LOG_LEVEL: 'info',
+      MONGO_DB: 'youtube_digest',
+      AUTH0_DOMAIN: 'auth-mgmt-it.us.auth0.com',
+      AUTH0_AUDIENCE: 'https://api.youtube-digest.local',
+      CORS_ORIGINS: SITE_URL,
+      APP_BASE_URL: SITE_URL,
+      WEB_BASE_URL: SITE_URL,
+      GOOGLE_REDIRECT_URI: `${SITE_URL}/oauth/google/callback`,
+      RANKER_FALLBACK: 'claude',
+      CLAUDE_MODEL: 'claude-opus-5-5',
+      // Unreachable from AWS on purpose: the app falls back to Claude after its 3s check.
+      LOCAL_AI_BASE_URL: 'http://127.0.0.1:11434',
+      EMAIL_TO: '',
+      EMAIL_FROM: '',
+    };
+
+    // ---- Lambda (same image, run through the Lambda Web Adapter) ----
+    // api: answers HTTP through its function URL (CloudFront only, checked by X-Origin-Verify).
+    // worker: runs searches and the daily digest; the API invokes it asynchronously and
+    // EventBridge Scheduler invokes it at 05:00 America/Chicago.
+    const imageCode: lambda.DockerImageCode = lambda.DockerImageCode.fromImageAsset(path.resolve(__dirname, '../../..'), {
+      file: 'Dockerfile',
+      platform: Platform.LINUX_AMD64,
     });
-    const executionRole: iam.Role = new iam.Role(this, 'ExecRole', {
-      roleName: resourceName('api-exec'),
-      assumedBy: ecsTasks,
-      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AmazonECSTaskExecutionRolePolicy')],
+    const lambdaEnv: Record<string, string> = {
+      ...appEnv,
+      APP_SECRET_ARN: appSecret.secretArn,
+      REPORTS_DIR: '/tmp/reports',
+      HOME: '/tmp',
+      BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0',
+    };
+
+    const workerLogs: logs.LogGroup = new logs.LogGroup(this, 'WorkerLogs', {
+      logGroupName: `/kavix-learning/worker-${ENV_NAME}`,
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const workerFn: lambda.DockerImageFunction = new lambda.DockerImageFunction(this, 'WorkerFn', {
+      functionName: resourceName('worker'),
+      description: 'Kavix Learning worker: topic and subscription runs, daily digest',
+      code: imageCode,
+      architecture: lambda.Architecture.X86_64,
+      memorySize: 1024,
+      timeout: Duration.minutes(15),
+      logGroup: workerLogs,
+      // A retry would repeat a run and send a second digest; failures are logged and alarmed instead.
+      retryAttempts: 0,
+      maxEventAge: Duration.hours(1),
+      environment: { ...lambdaEnv, WORKER_MODE: 'true' },
     });
 
-    const taskDef: ecs.FargateTaskDefinition = new ecs.FargateTaskDefinition(this, 'TaskDef', {
-      family: resourceName('api'),
-      cpu: 256,
-      memoryLimitMiB: 512,
-      runtimePlatform: { cpuArchitecture: ecs.CpuArchitecture.X86_64, operatingSystemFamily: ecs.OperatingSystemFamily.LINUX },
-      taskRole,
-      executionRole,
+    const apiFn: lambda.DockerImageFunction = new lambda.DockerImageFunction(this, 'ApiFn', {
+      functionName: resourceName('api'),
+      description: 'Kavix Learning HTTP API',
+      code: imageCode,
+      architecture: lambda.Architecture.X86_64,
+      memorySize: 1024,
+      timeout: Duration.seconds(30),
+      logGroup,
+      environment: { ...lambdaEnv, WORKER_FUNCTION_NAME: workerFn.functionName, ORIGIN_VERIFY_VALUE: originVerifyValue },
     });
+    appSecret.grantRead(apiFn);
+    appSecret.grantRead(workerFn);
+    workerFn.grantInvoke(apiFn);
+    const apiFnUrl: lambda.FunctionUrl = apiFn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
 
-    const secretEnv: Record<string, ecs.Secret> = Object.fromEntries(
-      APP_SECRET_KEYS.map((k: string): [string, ecs.Secret] => [k, ecs.Secret.fromSecretsManager(appSecret, k)]),
-    );
-
-    taskDef.addContainer('api', {
-      containerName: 'api',
-      image: ecs.ContainerImage.fromAsset(path.resolve(__dirname, '../../..'), {
-        file: 'Dockerfile',
-        platform: Platform.LINUX_AMD64,
+    new scheduler.Schedule(this, 'DailyDigestSchedule', {
+      scheduleName: resourceName('daily-digest'),
+      description: 'Daily digest at 05:00 America/Chicago',
+      schedule: scheduler.ScheduleExpression.cron({ minute: '0', hour: '5', timeZone: TimeZone.AMERICA_CHICAGO }),
+      target: new schedulerTargets.LambdaInvoke(workerFn, {
+        input: scheduler.ScheduleTargetInput.fromObject({ type: 'daily' }),
+        retryAttempts: 0,
       }),
-      logging: ecs.LogDrivers.awsLogs({ logGroup, streamPrefix: 'api' }),
-      portMappings: [{ containerPort: CONTAINER_PORT }],
-      environment: {
-        NODE_ENV: 'production',
-        PORT: String(CONTAINER_PORT),
-        LOG_LEVEL: 'info',
-        MONGO_DB: 'youtube_digest',
-        AUTH0_DOMAIN: 'auth-mgmt-it.us.auth0.com',
-        AUTH0_AUDIENCE: 'https://api.youtube-digest.local',
-        CORS_ORIGINS: SITE_URL,
-        APP_BASE_URL: SITE_URL,
-        WEB_BASE_URL: SITE_URL,
-        GOOGLE_REDIRECT_URI: `${SITE_URL}/oauth/google/callback`,
-        RANKER_FALLBACK: 'claude',
-        CLAUDE_MODEL: 'claude-opus-5-5',
-        // Unreachable from AWS on purpose: the app falls back to Claude after its 3s check.
-        LOCAL_AI_BASE_URL: 'http://127.0.0.1:11434',
-        DIGEST_CRON: '0 5 * * *',
-        DIGEST_TZ: 'America/Chicago',
-        EMAIL_TO: '',
-        EMAIL_FROM: '',
-      },
-      secrets: secretEnv,
-      healthCheck: {
-        command: ['CMD-SHELL', `bun -e "fetch('http://127.0.0.1:${CONTAINER_PORT}/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`],
-        interval: Duration.seconds(30),
-        timeout: Duration.seconds(5),
-        retries: 3,
-        startPeriod: Duration.seconds(30),
-      },
-    });
-
-    const service: ecs.FargateService = new ecs.FargateService(this, 'Service', {
-      serviceName: resourceName('api'),
-      cluster,
-      taskDefinition: taskDef,
-      desiredCount: props.desiredCount,
-      assignPublicIp: true,
-      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
-      securityGroups: [serviceSg],
-      minHealthyPercent: 100,
-      maxHealthyPercent: 200,
-      circuitBreaker: { enable: true, rollback: true },
-      enableExecuteCommand: true,
-      healthCheckGracePeriod: Duration.seconds(60),
-    });
-
-    // ---- ALB (HTTP from CloudFront only; prefix list + secret header) ----
-    const alb: elbv2.ApplicationLoadBalancer = new elbv2.ApplicationLoadBalancer(this, 'Alb', {
-      loadBalancerName: resourceName('alb'),
-      vpc,
-      internetFacing: true,
-      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
-      securityGroup: albSg,
-    });
-
-    const targetGroup: elbv2.ApplicationTargetGroup = new elbv2.ApplicationTargetGroup(this, 'TargetGroup', {
-      targetGroupName: resourceName('api-tg'),
-      vpc,
-      port: CONTAINER_PORT,
-      protocol: elbv2.ApplicationProtocol.HTTP,
-      targetType: elbv2.TargetType.IP,
-      targets: [service],
-      deregistrationDelay: Duration.seconds(30),
-      healthCheck: {
-        path: '/ready',
-        healthyHttpCodes: '200',
-        interval: Duration.seconds(30),
-        timeout: Duration.seconds(5),
-        healthyThresholdCount: 2,
-        unhealthyThresholdCount: 3,
-      },
-    });
-
-    const listener: elbv2.ApplicationListener = alb.addListener('Http', {
-      port: 80,
-      protocol: elbv2.ApplicationProtocol.HTTP,
-      open: false,
-      defaultAction: elbv2.ListenerAction.fixedResponse(403, { contentType: 'text/plain', messageBody: 'Forbidden' }),
-    });
-    listener.addAction('VerifiedOrigin', {
-      priority: 1,
-      conditions: [elbv2.ListenerCondition.httpHeader(ORIGIN_VERIFY_HEADER, [originVerifyValue])],
-      action: elbv2.ListenerAction.forward([targetGroup]),
+      // The only 05:00 trigger: the Lambda functions never set DIGEST_CRON.
+      enabled: true,
     });
 
     // ---- Web bucket ----
@@ -284,9 +216,9 @@ export class AppStack extends Stack {
       ),
     });
 
-    const apiOrigin: origins.LoadBalancerV2Origin = new origins.LoadBalancerV2Origin(alb, {
-      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
+    const apiOrigin: cloudfront.IOrigin = new origins.FunctionUrlOrigin(apiFnUrl, {
       customHeaders: { [ORIGIN_VERIFY_HEADER]: originVerifyValue },
+      readTimeout: Duration.seconds(30),
     });
     const apiBehavior: cloudfront.BehaviorOptions = {
       origin: apiOrigin,
@@ -349,24 +281,34 @@ export class AppStack extends Stack {
       alarm.addOkAction(alarmAction);
     };
 
-    // 1. No healthy API task behind the ALB (task crashed, failed deploy, DB down -> /ready fails).
-    addAlarm(new cloudwatch.Alarm(this, 'NoHealthyTargetsAlarm', {
-      alarmName: resourceName('no-healthy-targets'),
-      alarmDescription: 'No healthy API task behind the ALB for 5 minutes (/ready failing or task stopped).',
-      metric: targetGroup.metrics.healthyHostCount({ period: Duration.minutes(1), statistic: 'Minimum' }),
+    // 1. API Lambda crashing or timing out.
+    addAlarm(new cloudwatch.Alarm(this, 'ApiErrorsAlarm', {
+      alarmName: resourceName('api-errors'),
+      alarmDescription: 'API Lambda errors (crash or timeout) in the last 5 minutes.',
+      metric: apiFn.metricErrors({ period: Duration.minutes(5), statistic: 'Sum' }),
       threshold: 1,
-      comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
-      evaluationPeriods: 5,
-      datapointsToAlarm: 5,
-      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      evaluationPeriods: 1,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     }));
 
-    // 2. API returning 5xx.
+    // 2. API returning 5xx (function URL metric).
     addAlarm(new cloudwatch.Alarm(this, 'Api5xxAlarm', {
       alarmName: resourceName('api-5xx'),
       alarmDescription: 'API returned 5 or more 5xx responses in 5 minutes.',
-      metric: targetGroup.metrics.httpCodeTarget(elbv2.HttpCodeTarget.TARGET_5XX_COUNT, { period: Duration.minutes(5), statistic: 'Sum' }),
+      metric: apiFn.metric('Url5xxCount', { period: Duration.minutes(5), statistic: 'Sum' }),
       threshold: 5,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      evaluationPeriods: 1,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }));
+
+    // 2b. Worker crashing or hitting its 15-minute limit (runs and the daily digest).
+    addAlarm(new cloudwatch.Alarm(this, 'WorkerErrorsAlarm', {
+      alarmName: resourceName('worker-errors'),
+      alarmDescription: 'Worker Lambda errors (crash or 15-minute timeout).',
+      metric: workerFn.metricErrors({ period: Duration.minutes(5), statistic: 'Sum' }),
+      threshold: 1,
       comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
       evaluationPeriods: 1,
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
@@ -383,9 +325,19 @@ export class AppStack extends Stack {
       metricValue: '1',
       defaultValue: 0,
     });
+    // Same metric from the worker's log group, so the one alarm covers both functions.
+    new logs.MetricFilter(this, 'WorkerErrorLogFilter', {
+      logGroup: workerLogs,
+      filterName: resourceName('worker-error-logs'),
+      filterPattern: logs.FilterPattern.stringValue('$.level', '=', 'error'),
+      metricNamespace,
+      metricName: 'ErrorLogs',
+      metricValue: '1',
+      defaultValue: 0,
+    });
     addAlarm(new cloudwatch.Alarm(this, 'ErrorLogsAlarm', {
       alarmName: resourceName('error-logs'),
-      alarmDescription: `Error logged by the API. See log group ${logGroup.logGroupName}.`,
+      alarmDescription: `Error logged by the API or worker. See ${logGroup.logGroupName} and ${workerLogs.logGroupName}.`,
       metric: errorFilter.metric({ period: Duration.minutes(5), statistic: 'Sum' }),
       threshold: 1,
       comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
@@ -393,11 +345,11 @@ export class AppStack extends Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     }));
 
-    // 4. Daily digest did not finish in the last 24 hours (cron missed, task restarting at 05:00, ...).
-    //    defaultValue 0 keeps hourly datapoints flowing (request logs every 30s), so 24 zero-hours in a
-    //    row means no "Daily digest finished" line. If the task logs nothing at all, alarm 1 fires instead.
-    const digestFilter: logs.MetricFilter = new logs.MetricFilter(this, 'DigestFinishedFilter', {
-      logGroup,
+    // 4. Daily digest did not finish in the last 24 hours (schedule missed, worker failed, ...).
+    //    The worker logs only when it runs, so hours with no data count as "not finished" (BREACHING):
+    //    the alarm fires when none of the last 24 hours had a "Daily digest finished" line.
+    const digestFilter: logs.MetricFilter = new logs.MetricFilter(this, 'WorkerDigestFinishedFilter', {
+      logGroup: workerLogs,
       filterName: resourceName('digest-finished'),
       filterPattern: logs.FilterPattern.stringValue('$.message', '=', 'Daily digest finished'),
       metricNamespace,
@@ -407,24 +359,23 @@ export class AppStack extends Stack {
     });
     addAlarm(new cloudwatch.Alarm(this, 'DigestMissedAlarm', {
       alarmName: resourceName('digest-missed'),
-      alarmDescription: 'No "Daily digest finished" log line in the last 24 hours (cron is 05:00 America/Chicago).',
+      alarmDescription: 'No "Daily digest finished" log line in the last 24 hours (EventBridge Scheduler, 05:00 America/Chicago).',
       metric: digestFilter.metric({ period: Duration.hours(1), statistic: 'Sum' }),
       threshold: 1,
       comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
       evaluationPeriods: 24,
       datapointsToAlarm: 24,
-      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      treatMissingData: cloudwatch.TreatMissingData.BREACHING,
     }));
 
     // ---- Outputs ----
     new CfnOutput(this, 'AlertsTopicArn', { value: alertsTopic.topicArn });
     new CfnOutput(this, 'SiteUrl', { value: SITE_URL });
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId });
-    new CfnOutput(this, 'AlbDnsName', { value: alb.loadBalancerDnsName });
     new CfnOutput(this, 'AppSecretName', { value: appSecret.secretName });
     new CfnOutput(this, 'AppSecretArn', { value: appSecret.secretArn });
-    new CfnOutput(this, 'ClusterName', { value: cluster.clusterName });
-    new CfnOutput(this, 'ServiceName', { value: service.serviceName });
     new CfnOutput(this, 'LogGroupName', { value: logGroup.logGroupName });
+    new CfnOutput(this, 'ApiFunctionUrl', { value: apiFnUrl.url });
+    new CfnOutput(this, 'WorkerFunctionName', { value: workerFn.functionName });
   }
 }

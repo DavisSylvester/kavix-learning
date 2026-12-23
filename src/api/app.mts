@@ -3,6 +3,8 @@ import { cors } from '@elysiajs/cors';
 import { openapi } from '@elysiajs/openapi';
 import type { Container } from '../container.mjs';
 import { tracePlugin } from './plugins/trace.plugin.mjs';
+import { originVerifyPlugin } from './plugins/origin-verify.plugin.mjs';
+import { workerRoutes } from './routes/worker.routes.mjs';
 import { topicsRoutes } from './routes/topics.routes.mjs';
 import { videosRoutes } from './routes/videos.routes.mjs';
 import { runsRoutes } from './routes/runs.routes.mjs';
@@ -27,6 +29,7 @@ export function createApp(c: Container) {
     .use(youtubeRoutes(c.account, c.subscriptionRunner, c.verifier));
 
   return new Elysia()
+    .use(originVerifyPlugin(c.env.ORIGIN_VERIFY_VALUE))
     .use(cors({ origin: c.env.CORS_ORIGINS.split(',').map((o) => o.trim()), allowedHeaders: ['authorization', 'content-type', 'x-trace-id'] }))
     .use(openapi({
       path: '/swagger',
@@ -64,6 +67,7 @@ export function createApp(c: Container) {
       detail: { tags: ['Ratings'], summary: 'One-click rating from a digest email (HMAC-signed link, no sign-in)' },
     })
     .use(oauthRoutes(c.account))
+    .use(workerRoutes(c.worker, c.env.WORKER_MODE))
     .use(v1);
 }
 

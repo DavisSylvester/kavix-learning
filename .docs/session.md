@@ -90,3 +90,19 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 - Fix (branch `fix/manual-search-full-window`): new `manualPublishedAfterFor` used by `start()` (POST /v1/topics/:id/search) covers the full maxAgeDays window; `runNow` (daily job) unchanged. Unit tests added; e2e aluminum spec now searches twice and checks the repeat run starts 365 days back and finds videos.
 - Data fix through the API: query "aluminum excursion how to build" renamed to "aluminum extrusion how to build" (owner asked).
 - The first deploy attempt from the unmerged branch was blocked by auto mode; deploy after merging.
+
+## 2026-12-23 (CST, early morning): ECS Fargate -> Lambda
+
+- Owner asked what the stack costs (~$40/month estimate: ALB ~$17-18, public IPv4 ~$11, Fargate ~$9) and chose the
+  Lambda move; the internal-ALB option is documented as the upgrade path (docs/aws-upgrade-path-internal-alb.md).
+- Step 1 deploy added both Lambda functions and a disabled schedule next to ECS. Direct function-URL tests: /health 200,
+  /ready 403 without the header, 200 with it; a search through the API Lambda ran on the worker (96 found).
+- Failure found: first cold start 38 s (`Init Duration 9999 ms Status: timeout`, init re-ran). Cause: thousands of
+  node_modules files (googleapis 84 MB) read from a lazily loaded image. Fix: `bun build` bundle (6 MB, no node_modules in
+  the image) + `@googleapis/youtube`; cold start ~3.3 s, warm ~0.17 s.
+- Step 2 deploy (31 min, CloudFront + VPC deletion) switched CloudFront to the function URL, enabled the 05:00
+  scheduler and removed ECS, ALB, VPC and the ECS alarms; new alarms api-errors, api-5xx (Url5xxCount), worker-errors,
+  error-logs (both groups), digest-missed (worker group, BREACHING).
+- Verified on the live site: /health and /ready 200 (~0.2 s), cloud Playwright 3/3, "Aluminum extrusion" search 95 found
+  (48 + 47), 12 shortlisted, 6 in digest, ranker claude; schedule ENABLED cron(0 5 * * ? *) America/Chicago.
+- Deployed from branch `feature/lambda-move` before merge (PR open); the first scheduled Lambda digest is 2026-12-23 05:00 CST.

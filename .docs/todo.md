@@ -66,5 +66,16 @@
 
 ## Search window fix (2026-12-23)
 
-- [ ] Repeat search on "Aluminum extrusion" returns results — fix in `fix/manual-search-full-window`; verify after deploy with the run's found count
+- [X] Repeat search on "Aluminum extrusion" returns results — PR #24 merged (b86af93), deployed; run 039a41e7 (2026-12-23 01:13 CST): publishedAfter 2025-12-23, 96 found (49 "aluminum extrusion how to build", 47 "aluminum workbench"), 12 shortlisted, 6 in digest, ranker claude, oldest 2026-04-17
+- [X] Kavix Learning Play app created (app id 4975616574540355346), internal testing track 4700913875663825327 with "Davis only" list; release 1 (1.0.0) published to internal testers 2026-12-23 — join link https://play.google.com/apps/internaltest/4700913875663825327
+- [ ] Install Kavix Learning from Play on the phone and sign in — join link opened on RZCY32CGY0E; owner accepts and installs
+- [ ] Unpublish old Play app `ai.dsylvester.digest` — it can no longer sign in; ask the owner first
 - [X] Query typo "excursion" → "extrusion" — PUT /v1/queries returned 200; topic read back shows "aluminum extrusion how to build"
+
+## Lambda move (2026-12-23)
+
+- [X] API and worker on Lambda, CloudFront switched, ECS/ALB/VPC removed — live /health /ready 200, Playwright 3/3, Aluminum extrusion 95 found, no ECS/ALB/VPC left (checked with the AWS CLI)
+- [X] Internal ALB upgrade path documented — docs/aws-upgrade-path-internal-alb.md
+- [ ] First scheduled digest on Lambda (2026-12-23 05:00 CST) — check the worker log for "Daily digest finished" and that only one digest arrived
+- [ ] Merge PR for `feature/lambda-move` — production already runs this branch; main lags until merged
+- [ ] "Logo service" on Lambda — owner named it; no service by that name exists in this repo or D:/projects/davisSylvester; waiting on which service they mean

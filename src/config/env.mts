@@ -45,6 +45,15 @@ export const EnvSchema = Type.Object({
   /** Daily digest schedule (cron, in DIGEST_TZ). Empty = no in-process schedule. */
   DIGEST_CRON: Type.String({ default: '' }),
   DIGEST_TZ: Type.String({ default: 'America/Chicago' }),
+
+  /** Where digest HTML copies are written. Empty = `reports/` next to `src/`. In Lambda: `/tmp/reports`. */
+  REPORTS_DIR: Type.String({ default: '' }),
+  /** Name of the worker Lambda. Set = user-started runs are sent there; empty = they run in-process. */
+  WORKER_FUNCTION_NAME: Type.String({ default: '' }),
+  /** True only in the worker Lambda: enables `POST /events`, the job entry point. */
+  WORKER_MODE: Type.Boolean({ default: false }),
+  /** Value CloudFront sends in `X-Origin-Verify`. Set = every request except /health must carry it. */
+  ORIGIN_VERIFY_VALUE: Type.String({ default: '' }),
 });
 
 export type AppEnv = Static<typeof EnvSchema>;
