@@ -95,6 +95,37 @@ test('aluminum extrusions topic only returns videos from the last 365 days', asy
     for (const v of body.videos) {
       expect(Date.parse(v.publishedAt), `API video ${v.publishedAt} too old`).toBeGreaterThanOrEqual(cutoff);
     }
+
+    // ---- search again right away: still the whole 365-day window -----------------
+    // Regression (2026-12-23): a repeat search used to look only since the previous run and found 0.
+    const again = await request.post(`/v1/topics/${topicId}/search`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(again.status()).toBe(202);
+    const { runId } = (await again.json()) as { runId: string };
+    let run: { status: string; discoveredCount: number; publishedAfter: string | null } = {
+      status: 'running',
+      discoveredCount: 0,
+      publishedAfter: null,
+    };
+    await expect
+      .poll(
+        async () => {
+          const r = await request.get(`/v1/runs/${runId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          run = (await r.json()) as typeof run;
+          return run.status;
+        },
+        { timeout: 4 * 60 * 1000, intervals: [3000], message: 'repeat search should finish' },
+      )
+      .not.toBe('running');
+    expect(run.status).toBe('success');
+    expect(
+      Date.parse(run.publishedAfter ?? ''),
+      'repeat search must start 365 days back',
+    ).toBeLessThanOrEqual(Date.now() - (MAX_AGE_DAYS - 1) * DAY_MS);
+    expect(run.discoveredCount, 'repeat search should find videos').toBeGreaterThan(0);
   } finally {
     // ---- cleanup ----------------------------------------------------------------
     if (process.env['E2E_KEEP'] !== '1') {

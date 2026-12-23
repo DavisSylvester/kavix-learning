@@ -12,7 +12,7 @@
 - [ ] Watch first CI run on `main` after the PR #20 merge
 - [X] Dependabot fix merged (PR #21) and deployed 2026-12-22 — live site serves the new main bundle; 0 open Dependabot alerts; alarms OK
 - [X] Google OAuth → In production (project `yt-sub-digest`) 2026-12-22 — `/privacy` live (200, Playwright passes vs cloud); Branding home page + privacy links saved; Audience shows "In production" (verification not submitted; fine for owner-only use)
-- [ ] Reconnect YouTube once on https://digest.dsylvester.ai Subscriptions page — the current refresh token was issued in Testing mode and still expires ~2026-12-28; tokens issued now don't expire weekly
+- [ ] Reconnect YouTube once on https://kavixlearning.dsylvester.ai Subscriptions page — the current refresh token was issued in Testing mode and still expires ~2026-12-28; tokens issued now don't expire weekly
 - [X] PR #22 merged 2026-12-22 (`b2e31ea`); `main` matches prod
 - [X] Phone's account dsylvesterviii@gmail.com added to Play list "Davis only" (now 2 users) and the invite accepted on the phone 2026-12-22 18:49 CST (page: "You're a tester")
 - [ ] Install from Play on the phone — at 18:53 CST Play still said "Item not found" (tester access propagating); retry `market://details?id=ai.dsylvester.digest`, then confirm mobile sign-in
@@ -58,7 +58,13 @@
 - [ ] Create the Play app `ai.dsylvester.kavixlearning` — waiting on owner to accept the two declarations; then internal track + "Davis only" list, owner uploads the AAB
 - [ ] Install the new app on the phone and sign in — after the internal release
 - [ ] Rename GitHub repo to `kavix-learning` and update the remote; owner renames the local folder after the session
-- [ ] Delete old stack `youtube-digest-app-prod` (takes digest.dsylvester.ai offline) — ask the owner first; old service already at 0 tasks
-- [ ] Remove old URLs from Auth0 (`digest.dsylvester.ai`, `ytdigest://…ai.dsylvester.digest`) and the Google client — after the old stack/app are gone
+- [X] Delete old stack `youtube-digest-app-prod` — 2026-12-23 (CST), owner approved; `stack-delete-complete`, bucket and log group gone, no `digest.dsylvester.ai` records left in Route 53 (leftover ACM validation CNAME removed); kavixlearning `/health` 200 after
+- [ ] Retained old secrets `youtube-digest-app-prod` and `youtube-digest-origin-verify-prod` are scheduled for deletion on 2027-01-22 (recoverable until then with `aws secretsmanager restore-secret`); nothing to do unless one is needed back
+- [X] Remove old URLs from Auth0 (`digest.dsylvester.ai`, `ytdigest://…ai.dsylvester.digest`) and the Google client — 2026-12-23, owner approved; Auth0 read back (SPA: localhost + kavixlearning; Native: kavixlearning:// only); Google client reloaded shows only localhost:3101 and kavixlearning redirect URIs. Old Play app `ai.dsylvester.digest` can no longer sign in
 - [ ] Retire the old Play app `ai.dsylvester.digest` (unpublish) — ask the owner first
 
+
+## Search window fix (2026-12-23)
+
+- [ ] Repeat search on "Aluminum extrusion" returns results — fix in `fix/manual-search-full-window`; verify after deploy with the run's found count
+- [X] Query typo "excursion" → "extrusion" — PUT /v1/queries returned 200; topic read back shows "aluminum extrusion how to build"

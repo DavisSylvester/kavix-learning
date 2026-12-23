@@ -28,3 +28,19 @@ describe('publishedAfterFor', () => {
     expect(runner.publishedAfterFor(topic(365), last, now).getTime()).toBe(now.getTime() - 365 * DAY);
   });
 });
+
+describe('manualPublishedAfterFor', () => {
+  it('a search the user starts covers the whole 365-day window, even right after another run', () => {
+    const last = new Date(now.getTime() - 3600 * 1000);
+    expect(runner.manualPublishedAfterFor(topic(365), last, now).getTime()).toBe(now.getTime() - 365 * DAY);
+  });
+
+  it('without a limit it searches since the last success, like the daily job', () => {
+    const last = new Date(now.getTime() - 2 * DAY);
+    expect(runner.manualPublishedAfterFor(topic(null), last, now)).toEqual(last);
+  });
+
+  it('without a limit or an earlier run it searches the last day', () => {
+    expect(runner.manualPublishedAfterFor(topic(null), null, now).getTime()).toBe(now.getTime() - DAY);
+  });
+});

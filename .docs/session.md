@@ -74,3 +74,19 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 - Play: new app form filled (name, package available, App, Free); the owner must tick the two declarations and click Create app. AAB for the new package built and signed with the upload key (`mobile/build/app/outputs/bundle/release/app-release.aab`).
 - Left: confirm the new SNS alert subscription email, Play app creation + internal track + AAB upload, GitHub repo rename, then (with the owner's OK) delete the old stack, drop old Auth0/Google URLs, retire the old Play app.
 
+
+
+## 2026-12-23 (CST): old deployment retired
+
+- Owner approved: deleted CloudFormation stack `youtube-digest-app-prod` (no exports, nothing imported it). CloudFormation retained the two secrets; they were scheduled for deletion (30-day window, ends 2027-01-22). The leftover ACM validation CNAME for `digest.dsylvester.ai` was deleted from Route 53.
+- Auth0 (CLI, read back): SPA no longer allows `https://digest.dsylvester.ai`; Native no longer allows `ytdigest://.../ai.dsylvester.digest/callback`. The old Play app can no longer sign in. Vault `auth0/main.md` and `tenant-auth-mgmt-it.md` updated.
+- Google web OAuth client: removed redirect URI `https://digest.dsylvester.ai/oauth/google/callback`; reloaded page shows only `localhost:3101` and `kavixlearning.dsylvester.ai`.
+- Note: Git Bash rewrites `/youtube-digest` in AWS CLI args into a Windows path; use `MSYS_NO_PATHCONV=1` for log-group prefixes.
+
+## 2026-12-23 (CST): repeat searches found nothing
+
+- Symptom: topic "Aluminum extrusion" (`6b29f3e4a22bc2d071dbfb44`, maxAgeDays 365) searched and found 0. CloudWatch showed `publishedAfter` = time of the previous successful run (2026-12-23 02:21Z), not 365 days back; both queries returned 0.
+- Cause: `TopicRunnerService.publishedAfterFor` uses the last success whenever it is newer than the maxAgeDays floor. Right for the daily job (only new uploads), wrong for a search the user starts.
+- Fix (branch `fix/manual-search-full-window`): new `manualPublishedAfterFor` used by `start()` (POST /v1/topics/:id/search) covers the full maxAgeDays window; `runNow` (daily job) unchanged. Unit tests added; e2e aluminum spec now searches twice and checks the repeat run starts 365 days back and finds videos.
+- Data fix through the API: query "aluminum excursion how to build" renamed to "aluminum extrusion how to build" (owner asked).
+- The first deploy attempt from the unmerged branch was blocked by auto mode; deploy after merging.
