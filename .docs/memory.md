@@ -71,6 +71,20 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 - **Google OAuth "Publish app" is greyed out until Branding has a home page and privacy policy URL.** Project
   `yt-sub-digest` (number 5385136167).
 
+- **dsylvester.ai DNS lives in Route 53, registrar is Hostinger.** Until 2026-12-23 05:24 CST the `.ai` registry
+  delegated to 2 Route 53 + 2 dead Cloudflare NS, so Cloudflare/1.1.1.1 returned SERVFAIL and Play said "DNS could not
+  be resolved for your data deletion page". Fixed with the Hostinger API (`PUT /api/domains/v1/portfolio/dsylvester.ai/nameservers`,
+  token = Windows Machine env var `DAVIS_HOSTINGER_API_KEY`; the `DAVACO_*` token is for Davaco domains only). Hostinger's
+  read-back still lists only ns1/ns2; check the registry (`nslookup -type=ns dsylvester.ai v2n0.nic.ai`) instead.
+- **Play re-checks the data-deletion URL only when Data safety is saved again**; Save stays disabled without a change.
+- **Angular needs `withInMemoryScrolling({anchorScrolling})` plus a component `scrollToAnchor`** for `/privacy#account-deletion`
+  to land on the section on a cold load.
+- **Play Sign-in details only saved when the owner pasted the password, clicked Add, and the agent clicked Save.**
+  Reviewer account `play-reviewer@kavixlearning.dsylvester.ai` (Auth0 `auth0|6b2c47e8054ee73a131d4941`, in
+  `youtube-digest-users`); password only in git-ignored `.env.e2e.local`. MFA not verified (CLI token lacks the scope).
+- **Play decisions (owner, 2026-12-23):** Production track, public listing but invite-only sign-in, contact
+  dsylvesteriii@gmail.com, target audience 18+, IARC teen-level, store icon + feature graphic labelled AI-made.
+
 ## Verified state (2026-12-21)
 
 - Backend: eslint clean, `tsc` clean, `NODE_ENV=test bun test` 51 pass.

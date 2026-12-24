@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:kavix_learning/core/auth/auth_provider.dart';
+import 'package:kavix_learning/core/config/app_config.dart';
 import 'package:kavix_learning/shared/theme.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
@@ -34,7 +36,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 const SizedBox(height: 16),
                 Text('Kavix Learning', style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
-                const Text('Sign in to continue', style: TextStyle(color: kMutedGray)),
+                const Text(
+                  'Kavix Learning is invite-only. Sign in with the account you were invited with.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: kMutedGray),
+                ),
                 const SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,
@@ -54,6 +60,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   const SizedBox(height: 16),
                   Text(error, textAlign: TextAlign.center, style: const TextStyle(color: kDangerRed)),
                 ],
+                const SizedBox(height: 24),
+                TextButton(
+                  onPressed: () => launchUrl(
+                    Uri.parse(AppConfig.privacyPolicyUrl),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  child: const Text('Privacy policy'),
+                ),
               ],
             ),
           ),

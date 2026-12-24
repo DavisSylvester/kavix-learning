@@ -77,5 +77,15 @@
 - [X] API and worker on Lambda, CloudFront switched, ECS/ALB/VPC removed — live /health /ready 200, Playwright 3/3, Aluminum extrusion 95 found, no ECS/ALB/VPC left (checked with the AWS CLI)
 - [X] Internal ALB upgrade path documented — docs/aws-upgrade-path-internal-alb.md
 - [ ] First scheduled digest on Lambda (2026-12-23 05:00 CST) — check the worker log for "Daily digest finished" and that only one digest arrived
-- [ ] Merge PR for `feature/lambda-move` — production already runs this branch; main lags until merged
+- [X] Merge PR #25 `feature/lambda-move` — owner asked 2026-12-24; merged with admin at session close
 - [ ] "Logo service" on Lambda — owner named it; no service by that name exists in this repo or D:/projects/davisSylvester; waiting on which service they mean
+
+## Play production release (2026-12-23/24)
+
+- [X] AAB 1.0.1 (2) on the production track — Play shows "Ready to release", API 26+, target SDK 36, 9.49 MB
+- [X] Store listing, App content (sign-in details, target audience, data safety, ratings, ads, health) — App content "You're all caught up"; store listing "Ready to send for review"
+- [X] Data-deletion URL resolves — DNS fixed 2026-12-23 05:31 CST; Publishing overview "Your changes can now be sent for review"
+- [ ] Click "Submit 11 changes for review" — waiting on the owner's yes (publishes publicly once approved)
+- [ ] Declare trader status — owner only, due Feb 2027
+- [ ] Verify the reviewer account signs in without MFA — sign in once with `play-reviewer@kavixlearning.dsylvester.ai`
+- [ ] Optional: Auth0 Action `youtube-digest-allowlist` deny message still says the old name — change to "Kavix Learning"

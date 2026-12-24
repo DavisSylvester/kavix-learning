@@ -36,6 +36,12 @@ class AppConfig {
     'offline_access',
   };
 
+  /// Public privacy policy (also the account deletion instructions).
+  static const String privacyPolicyUrl = 'https://kavixlearning.dsylvester.ai/privacy';
+
+  /// Where account deletion requests go; the policy page explains the process.
+  static const String supportEmail = 'dsylvesteriii@gmail.com';
+
   /// Base URL for authenticated `/v1` calls.
   static String get v1Url => '${apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}/v1';
 

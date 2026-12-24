@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:kavix_learning/core/auth/auth_provider.dart';
 import 'package:kavix_learning/core/config/app_config.dart';
 import 'package:kavix_learning/shared/widgets/common.dart';
@@ -25,6 +26,28 @@ class SettingsScreen extends ConsumerWidget {
             title: Text('API server'),
             subtitle: Text(AppConfig.apiBaseUrl),
             trailing: ServerStatusChip(),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Privacy policy'),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => launchUrl(
+              Uri.parse(AppConfig.privacyPolicyUrl),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: const Text('Delete my account'),
+            subtitle: const Text('Email a deletion request; data is removed within 30 days'),
+            onTap: () => launchUrl(
+              Uri(
+                scheme: 'mailto',
+                path: AppConfig.supportEmail,
+                queryParameters: {'subject': 'Kavix Learning account deletion'},
+              ),
+            ),
           ),
           const Divider(),
           Padding(
