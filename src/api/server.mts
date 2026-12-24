@@ -1,16 +1,24 @@
 import { Cron } from 'croner';
 import { loadEnv } from '../config/env.mjs';
+import { loadAwsSecretInto } from '../config/aws-secret.mjs';
 import { logger } from '../config/logger.mjs';
 import { buildContainer } from '../container.mjs';
 import { runDailyDigest } from '../jobs/daily-digest.job.mjs';
 import { createApp } from './app.mjs';
+
+// In AWS the runtime secrets come from Secrets Manager (APP_SECRET_ARN), read once per cold start.
+const secretArn: string | undefined = Bun.env['APP_SECRET_ARN'];
+if (secretArn) {
+  const copied: number = await loadAwsSecretInto(secretArn, process.env);
+  logger.info('Loaded app secret', { keys: copied });
+}
 
 const env = loadEnv();
 const container = buildContainer(env);
 await container.mongo.connect();
 
 const app = createApp(container).listen(env.PORT);
-logger.info(`API listening on http://localhost:${env.PORT} (docs at /swagger)`);
+logger.info(`API listening on http://localhost:${env.PORT} (docs at /swagger)`, { worker: env.WORKER_MODE, dispatcher: container.dispatcher.mode });
 
 const schedule: Cron | null = env.DIGEST_CRON
   ? new Cron(env.DIGEST_CRON, { timezone: env.DIGEST_TZ, protect: true }, () => {

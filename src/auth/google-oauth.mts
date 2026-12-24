@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { auth as googleAuth } from '@googleapis/youtube';
 import type { IGoogleOAuth } from '../interfaces/index.mjs';
 
 /** Read subscriptions, unsubscribe, create/modify playlists. */
@@ -22,7 +22,7 @@ export class GoogleOAuth implements IGoogleOAuth {
     return { refreshToken: tokens.refresh_token ?? null, scope: tokens.scope ?? YOUTUBE_SCOPE };
   }
 
-  private client(): InstanceType<typeof google.auth.OAuth2> {
-    return new google.auth.OAuth2(this.clientId, this.clientSecret, this.redirectUri);
+  private client(): InstanceType<typeof googleAuth.OAuth2> {
+    return new googleAuth.OAuth2(this.clientId, this.clientSecret, this.redirectUri);
   }
 }

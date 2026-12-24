@@ -11,7 +11,7 @@
  */
 import { Database } from 'bun:sqlite';
 import { resolve } from 'node:path';
-import { google } from 'googleapis';
+import { auth as googleAuth, youtube } from '@googleapis/youtube';
 import { loadEnv } from '../config/env.mjs';
 import { logger } from '../config/logger.mjs';
 import { MongoDatabase } from '../repository/mongo.mjs';
@@ -156,12 +156,12 @@ try {
     let scope = '';
     let valid = false;
     try {
-      const auth = new google.auth.OAuth2(clientId, clientSecret, 'http://localhost:3101/oauth/google/callback');
+      const auth = new googleAuth.OAuth2(clientId, clientSecret, 'http://localhost:3101/oauth/google/callback');
       auth.setCredentials({ refresh_token: refreshToken });
       const { token } = await auth.getAccessToken();
       const info = token ? await auth.getTokenInfo(token) : null;
       scope = (info?.scopes ?? []).join(' ');
-      const probe = await google.youtube({ version: 'v3', auth }).subscriptions.list({ part: ['snippet'], mine: true, maxResults: 1 });
+      const probe = await youtube({ version: 'v3', auth }).subscriptions.list({ part: ['snippet'], mine: true, maxResults: 1 });
       const canManage = scope.includes('/auth/youtube ') || scope.endsWith('/auth/youtube') || scope.includes('/auth/youtube.force-ssl');
       valid = true;
       logger.info('YouTube refresh token check', { scopes: info?.scopes ?? [], canCreatePlaylistsAndUnsubscribe: canManage, subscriptionsReadable: true, subscriptionCount: probe.data.pageInfo?.totalResults ?? null });

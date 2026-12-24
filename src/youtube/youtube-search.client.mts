@@ -1,4 +1,4 @@
-import { google, type youtube_v3 } from 'googleapis';
+import { youtube, type youtube_v3 } from '@googleapis/youtube';
 import type { IFoundVideo, IVideoSearch } from '../interfaces/index.mjs';
 import { logger } from '../config/logger.mjs';
 
@@ -11,7 +11,7 @@ export class YouTubeSearchClient implements IVideoSearch {
   private readonly youtube: youtube_v3.Youtube;
 
   public constructor(apiKey: string) {
-    this.youtube = google.youtube({ version: 'v3', auth: apiKey });
+    this.youtube = youtube({ version: 'v3', auth: apiKey });
   }
 
   public async search(queryText: string, publishedAfter: Date): Promise<IFoundVideo[]> {

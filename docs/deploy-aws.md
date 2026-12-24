@@ -1,40 +1,92 @@
 # Deploying to AWS
 
-CDK app in `infra/aws/` (one stack, `kavix-learning-app-prod`). Account `318205107378`, region `us-east-1`,
-profile `dsylvesteriii` (pinned in `cdk.json`; `bin/infra.ts` throws if the resolved account differs).
+The CDK app is in `infra/aws/`, one stack: `kavix-learning-app-prod`.
+- Account `318205107378`, region `us-east-1`, profile `dsylvesteriii` (pinned in `cdk.json`).
+- `bin/infra.ts` throws if the resolved account is different.
 
-Prefix `kavix-learning` (was `youtube-digest` until the 2026-12-22 rename) lives in `infra/aws/lib/naming.ts`. Changing it replaces every
-deployed resource. Tags on all taggable resources: `application=kavix-learning`, `environment=prod`.
+The prefix is `kavix-learning` (it was `youtube-digest` until the 2026-12-22 rename) and lives in
+`infra/aws/lib/naming.ts`. Changing it replaces every deployed resource.
+
+Every taggable resource is tagged `application=kavix-learning` and `environment=prod`.
+
+Since 2026-12-23 the API runs on **AWS Lambda**. Before that it ran on ECS Fargate behind a public load
+balancer, at about $40 a month. The way back to containers, with an internal load balancer, is written up
+in [aws-upgrade-path-internal-alb.md](aws-upgrade-path-internal-alb.md).
 
 ## Architecture
 
 ```
 Browser -> CloudFront (kavixlearning.dsylvester.ai, ACM cert, Route 53 A/AAAA)
              |- default  -> S3 kavix-learning-web-prod (OAC; CloudFront Function maps extension-less paths to /index.html)
-             |- /v1/* /oauth/* /rate* /swagger* /health /ready -> ALB (no cache, all viewer headers except Host)
-ALB kavix-learning-alb-prod (HTTP 80) -> ECS Fargate kavix-learning-api-prod (0.25 vCPU / 512 MiB, public subnets, no NAT)
-Secrets Manager: kavix-learning-app-prod, kavix-learning-origin-verify-prod
+             |- /v1/* /oauth/* /rate* /swagger* /health /ready
+                         -> Lambda function URL of kavix-learning-api-prod (no cache, all viewer headers except Host,
+                            plus X-Origin-Verify)
+kavix-learning-api-prod     (Lambda, 1024 MB, 30 s)  -- async invoke -->  kavix-learning-worker-prod (Lambda, 1024 MB, 15 min)
+EventBridge Scheduler kavix-learning-daily-digest-prod  (cron 0 5 * * ? *, America/Chicago)  -->  worker {"type":"daily"}
+Secrets Manager: kavix-learning-app-prod (read by the app at cold start), kavix-learning-origin-verify-prod
 MongoDB Atlas (external, public internet)
 ```
 
-Origin lock-down: the ALB security group allows port 80 only from the CloudFront origin-facing managed prefix list,
-and the listener answers 403 unless the `X-Origin-Verify` header matches the generated secret. CloudFront to ALB is
-plain HTTP (the AWS-internal hop); the viewer side is HTTPS only. The header value is resolved by a CloudFormation
-dynamic reference (not in the template, but readable in the CloudFront/ALB config by admins).
+**One image, two functions.** Both Lambda functions run the same container image: Bun, plus the app
+bundled into one file by `bun build`.
+- The **Lambda Web Adapter** extension (`public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1`) turns
+  function-URL requests into HTTP calls to the app on port 3101.
+- Non-HTTP events (async invokes, the scheduler) are posted to `/events`. That route exists only when
+  `WORKER_MODE=true` (the worker function).
+- Outside Lambda the adapter does nothing, so `docker run` works as before.
 
-Resources: VPC `kavix-learning-vpc-prod`, cluster `kavix-learning-cluster-prod`, service/task family
-`kavix-learning-api-prod`, roles `kavix-learning-api-task-prod` / `kavix-learning-api-exec-prod`, log group
-`/kavix-learning/api-prod` (30 days), target group `kavix-learning-api-tg-prod`, security groups
-`kavix-learning-alb-sg-prod` / `kavix-learning-api-sg-prod`, CloudFront function `kavix-learning-spa-rewrite-prod`.
+**Why there are two functions.** The API function freezes as soon as it has answered. So a search (`POST
+/v1/topics/:id/search`) or a subscription run:
+1. records the run;
+2. invokes the worker asynchronously (`IJobDispatcher`: `LambdaJobDispatcher` when `WORKER_FUNCTION_NAME`
+   is set);
+3. answers `202`.
 
-Survives `cdk destroy` (RETAIN): both secrets. Everything else is destroyed (web bucket is emptied and deleted).
+The worker runs the job and finishes the run record.
+- The worker has `retryAttempts: 0`. A retry would repeat a run and send a second digest; failures are
+  alarmed instead.
+- Locally, `WORKER_FUNCTION_NAME` is empty, so the `InProcessJobDispatcher` runs the job in the same
+  process.
+- Locally, `DIGEST_CRON` still schedules the digest in-process. The Lambda functions never set it, so the
+  only 05:00 trigger in AWS is EventBridge Scheduler.
+
+**Origin lock-down.** The function URL is public (auth type `NONE`). The app answers 403 to every request
+except `/health` unless `X-Origin-Verify` matches `ORIGIN_VERIFY_VALUE`. CloudFront sends that header
+from the `kavix-learning-origin-verify-prod` secret.
+- The value is resolved by a CloudFormation dynamic reference: it is not in the template, but admins can
+  read it in the CloudFront and Lambda config.
+- Why not CloudFront OAC (IAM auth) for the function URL: with OAC, every POST/PUT would need an
+  `x-amz-content-sha256` body hash from the client, which the SPA and the mobile app don't send.
+
+**Secrets.** The app reads `kavix-learning-app-prod` at cold start (`APP_SECRET_ARN`,
+`src/config/aws-secret.mts`), so secret values are not stored in the function configuration.
+
+**Resources:**
+- Functions `kavix-learning-api-prod` and `kavix-learning-worker-prod`.
+- Schedule `kavix-learning-daily-digest-prod`.
+- Log groups `/kavix-learning/api-prod` and `/kavix-learning/worker-prod` (30 days).
+- CloudFront function `kavix-learning-spa-rewrite-prod`.
+- Alarms on SNS `kavix-learning-alerts-prod`: `api-errors`, `api-5xx`, `worker-errors`, `error-logs` (both
+  log groups) and `digest-missed` (no "Daily digest finished" line in the worker log for 24 hours).
+
+**Kept on `cdk destroy` (RETAIN):** both secrets. Everything else is destroyed; the web bucket is emptied
+and deleted.
+
+**Cold start:** about 3 s, measured 2026-12-23 on the first request after a deploy. Warm requests take
+about 0.2 s.
+- Bundling with `bun build` and replacing `googleapis` with `@googleapis/youtube` brought the cold start
+  down from 38 s.
+- At 38 s, init went past Lambda's 10 s init limit and ran a second time.
 
 ## Secrets
 
-CDK creates `kavix-learning-app-prod` with empty values (only `RATING_LINK_SECRET` is generated). Fill the rest
-(keys: MONGO_URI, YOUTUBE_API_KEY, ANTHROPIC_API_KEY, RATING_LINK_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
-TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, RESEND_API_KEY). First read the current value so the generated
-`RATING_LINK_SECRET` is kept, then write the full JSON:
+CDK creates `kavix-learning-app-prod` with empty values; only `RATING_LINK_SECRET` is generated. The keys:
+- `MONGO_URI`, `YOUTUBE_API_KEY`, `ANTHROPIC_API_KEY`, `RATING_LINK_SECRET`
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `RESEND_API_KEY`
+
+To fill the rest, read the current value first, so the generated `RATING_LINK_SECRET` is kept, then write
+the full JSON:
 
 ```bash
 aws secretsmanager get-secret-value --secret-id kavix-learning-app-prod --profile dsylvesteriii --query SecretString --output text
@@ -42,26 +94,41 @@ aws secretsmanager get-secret-value --secret-id kavix-learning-app-prod --profil
 aws secretsmanager put-secret-value --secret-id kavix-learning-app-prod --secret-string file://secrets.json --profile dsylvesteriii
 ```
 
-`MONGO_URI` points at the existing Atlas cluster; the database name comes from `MONGO_DB=youtube_digest`. Allow
-the Atlas IP access list to reach it from the task (tasks have changing public IPs and no NAT, so Atlas needs `0.0.0.0/0`
-or a later move to a NAT/peering setup).
+A running function keeps the values it read at cold start. After changing the secret, force new cold
+starts by redeploying or changing any function setting.
+
+`MONGO_URI` points at the existing Atlas cluster; the database name comes from `MONGO_DB=youtube_digest`.
+Lambda functions (outside a VPC) have changing public IPs, so the Atlas IP access list has to allow
+`0.0.0.0/0`.
 
 ## Deploy
 
-1. Build the UI: `cd ui && npx ng build` (output `ui/dist/kavix-learning-ui/browser`; synth fails if missing).
+1. Build the UI: `cd ui && npx ng build`. The output goes to `ui/dist/kavix-learning-ui/browser`; synth
+   fails if it is missing.
 2. Confirm the account: `aws sts get-caller-identity --profile dsylvesteriii` (expect 318205107378).
-3. First deploy with the service stopped (secrets are empty, so /ready would fail and trigger rollback):
+3. Deploy:
+   ```bash
+   cd infra/aws && npm install
+   npx cdk deploy --profile dsylvesteriii -c alarmEmail=dsylvesteriii@gmail.com --require-approval never
+   ```
+   Always pass `alarmEmail`, or the email subscription is dropped. Docker must be running, because the
+   image is built locally.
+4. On a brand-new stack the secret is empty, so `/ready` returns 503 until it is filled. Fill it (above),
+   then redeploy or update a function setting so the functions read it again.
 
-```bash
-cd infra/aws && npm install
-npx cdk deploy --profile dsylvesteriii -c desiredCount=0
-```
+## Checks after a deploy
 
-4. Fill the secrets (above), then start the service: `npx cdk deploy --profile dsylvesteriii` (desiredCount defaults to 1).
-5. Later UI-only or code releases: rebuild the UI, run the same deploy (the image and the S3 deployment are re-published; CloudFront is invalidated).
+- `/health` and `/ready` return 200 through `https://kavixlearning.dsylvester.ai`.
+- The cloud Playwright suite passes:
+  ```bash
+  cd e2e && E2E_BASE_URL=https://kavixlearning.dsylvester.ai npx playwright test
+  ```
+- `aws scheduler get-schedule --name kavix-learning-daily-digest-prod --profile dsylvesteriii` shows
+  `State: ENABLED`.
 
-## Google OAuth
+## Google OAuth and Auth0
 
-In Google Cloud Console, add this Authorized redirect URI to the OAuth client:
-`https://kavixlearning.dsylvester.ai/oauth/google/callback`
-Also add `https://kavixlearning.dsylvester.ai` as an Auth0 allowed callback/logout/web origin for the SPA application.
+- Google Cloud Console: the OAuth client's authorized redirect URI is
+  `https://kavixlearning.dsylvester.ai/oauth/google/callback`.
+- Auth0: the SPA application allows `https://kavixlearning.dsylvester.ai` as a callback, logout URL and web
+  origin.

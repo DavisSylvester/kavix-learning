@@ -1,4 +1,4 @@
-import { google, type youtube_v3 } from 'googleapis';
+import { auth as googleAuth, youtube, type youtube_v3 } from '@googleapis/youtube';
 import type { IFoundVideo, ISubscription, IYouTubeUserClient } from '../interfaces/index.mjs';
 import type { OAuthTokensRepository } from '../repository/oauth-tokens.repository.mjs';
 import { NotConnectedError } from '../errors/index.mjs';
@@ -80,9 +80,9 @@ export class YouTubeUserClient implements IYouTubeUserClient {
   private async youtube(): Promise<youtube_v3.Youtube> {
     const token = await this.tokens.get('youtube');
     if (!token) throw new NotConnectedError();
-    const auth = new google.auth.OAuth2(this.clientId, this.clientSecret, this.redirectUri);
+    const auth = new googleAuth.OAuth2(this.clientId, this.clientSecret, this.redirectUri);
     auth.setCredentials({ refresh_token: token.refreshToken });
-    return google.youtube({ version: 'v3', auth });
+    return youtube({ version: 'v3', auth });
   }
 
   private async channelUploads(youtube: youtube_v3.Youtube, sub: ISubscription, since: Date): Promise<IFoundVideo[]> {

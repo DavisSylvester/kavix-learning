@@ -37,12 +37,13 @@ Durable facts and decisions. Dates are absolute; times are US Central.
   so `ANTHROPIC_API_KEY` must be set in the secret or ranking fails.
 - **The cloud secret `youtube-digest-app-prod` holds a generated `RATING_LINK_SECRET`.** Read the secret and merge before
   any `put-secret-value`, or signed rating links in sent digests stop verifying.
-- **A fresh stack must be deployed with `-c desiredCount=0` first.** Empty secrets make `/ready` fail and the ECS circuit
-  breaker rolls the deploy back.
-- **The container runs as non-root `bun`; anything it writes needs a directory created and chowned in the Dockerfile.**
-  The digest HTML copy is best-effort for that reason.
+- **(Superseded 2026-12-23, Lambda.)** ~~A fresh stack must be deployed with `-c desiredCount=0` first.~~ On Lambda there
+  is no desiredCount: a new stack deploys with an empty secret (`/ready` 503) and works once the secret is filled and
+  the functions cold-start again (redeploy or change a function setting).
+- **On Lambda only `/tmp` is writable.** `REPORTS_DIR=/tmp/reports`, `HOME=/tmp`. The digest HTML copy is best-effort
+  and does not survive the invocation.
 - **CDK deploys build the image locally: Docker Desktop must be running.**
-- **Atlas access list must allow `0.0.0.0/0`.** Fargate tasks get changing public IPs (no NAT, on purpose for cost).
+- **Atlas access list must allow `0.0.0.0/0`.** Lambda (outside a VPC) has changing public IPs, as Fargate did.
 - **Auth0 CLI under the PowerShell tool writes its login to `<cwd>/.config/auth0/config.json`** (HOME is unset there), so
   a login made in PowerShell is invisible to Git Bash and vice versa. That folder is in the repo dir and holds tokens;
   it is git-ignored. Prefer the Git Bash `auth0` (reads `~/.config/auth0`).
@@ -58,9 +59,9 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 
 - **Alarm email is never committed.** `infra/aws/bin/infra.ts` reads `-c alarmEmail=...` or `ALARM_EMAIL`; a deploy
   without it removes the email subscription from the alerts topic. Always deploy with `-c alarmEmail=<owner email>`.
-- **`digest-missed` alarm relies on request logs.** Its metric filter has `defaultValue: 0`, which only emits zeros while
-  other log lines flow (ALB `/ready` checks log every 30 s). Missing data is NOT_BREACHING; a silent task is caught by
-  `no-healthy-targets` instead. It needs 24 consecutive hourly zeros, so it fires ~24 h after the last finished digest.
+- **`digest-missed` alarm reads the worker log group and treats missing data as BREACHING** (since 2026-12-23): the
+  worker only logs when it runs, so hours with no line count as "not finished". It fires when none of the last 24
+  hourly periods had a "Daily digest finished" line.
 - **`error-logs` alarm fires on any `level: error` line** (threshold 1 / 5 min). Expect noise if a run fails; that's intended.
 - **`.claude/settings.json` is untracked on `main`** (PR #19). Keep it out of every commit; it's in `.gitignore`.
 
@@ -84,3 +85,16 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 - **Not verified in the cloud:** Google OAuth connect (redirect URI not added yet), the 05:00 daily digest cron.
 
 - **Two search windows (2026-12-23).** The daily job searches since the last successful run (capped at maxAgeDays) so digests do not repeat; a search the user starts (`POST /v1/topics/:id/search`) always covers the full maxAgeDays window. Before this split, a repeat manual search only looked back to the previous run and found 0.
+
+- **2026-12-23: moved from ECS Fargate to Lambda** (owner's decision, after a ~$40/month cost estimate; the old
+  "ECS because runs are async and the cron is in-process" reason was solved, not ignored).
+  - One image, two functions: `kavix-learning-api-prod` (function URL behind CloudFront) and
+    `kavix-learning-worker-prod` (async invokes + EventBridge Scheduler 05:00 America/Chicago). Lambda Web Adapter
+    0.9.1 runs the Elysia app unchanged; worker jobs arrive at `POST /events` (only when `WORKER_MODE=true`).
+  - User-started runs go through `IJobDispatcher` (Lambda invoke in AWS, in-process locally). Worker `retryAttempts: 0`
+    so a failure never sends a second digest.
+  - Function URL auth is `NONE` plus the `X-Origin-Verify` check in the app, not CloudFront OAC: OAC would need an
+    `x-amz-content-sha256` body hash on every POST from the SPA/mobile app.
+  - Trap: the first image (unbundled, with `googleapis`) took 38 s to cold-start and blew Lambda's 10 s init limit.
+    Bundling with `bun build` and `@googleapis/youtube` brought it to ~3 s. Keep the bundle; don't add heavy deps.
+  - Way back to containers: docs/aws-upgrade-path-internal-alb.md (internal ALB + CloudFront VPC origin, ~$33/month).

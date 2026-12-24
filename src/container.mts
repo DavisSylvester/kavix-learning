@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
+import { LambdaClient } from '@aws-sdk/client-lambda';
 import { Resend } from 'resend';
 import type { AppEnv } from './config/env.mjs';
-import type { IDigestNotifier, IGoogleOAuth, ITokenVerifier, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
+import type { IDigestNotifier, IGoogleOAuth, IJobDispatcher, ITokenVerifier, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
 import { MongoDatabase } from './repository/mongo.mjs';
 import { TopicsRepository } from './repository/topics.repository.mjs';
 import { VideosRepository } from './repository/videos.repository.mjs';
@@ -30,6 +31,11 @@ import { BlocksService } from './services/blocks.service.mjs';
 import { DigestService } from './services/digest.service.mjs';
 import { YouTubeAccountService } from './services/youtube-account.service.mjs';
 import { TopicRunnerService } from './jobs/topic-runner.service.mjs';
+import { InProcessJobDispatcher } from './jobs/in-process-dispatcher.mjs';
+import { LambdaJobDispatcher } from './jobs/lambda-dispatcher.mjs';
+import { AwsLambdaInvoker } from './jobs/aws-lambda-invoker.mjs';
+import { JobWorker } from './jobs/job-worker.mjs';
+import { runDailyDigest } from './jobs/daily-digest.job.mjs';
 import { TopicsService } from './services/topics.service.mjs';
 import { VideosService } from './services/videos.service.mjs';
 import { RunsService } from './services/runs.service.mjs';
@@ -61,6 +67,8 @@ export type Container = {
   notifiers: IDigestNotifier[];
   runner: TopicRunnerService;
   subscriptionRunner: SubscriptionRunnerService;
+  dispatcher: IJobDispatcher;
+  worker: JobWorker;
   topics: TopicsService;
   videos: VideosService;
   runs: RunsService;
@@ -83,6 +91,7 @@ export type ContainerOverrides = {
   youtubeClient?: IYouTubeUserClient;
   googleOAuth?: IGoogleOAuth;
   reportsDir?: string;
+  dispatcher?: IJobDispatcher;
 };
 
 /** Composition root: the one place that constructs things. Everything else receives its dependencies. */
@@ -118,7 +127,10 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     notifiers.push(new TelegramNotifier(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID));
   }
 
-  const reportsDir: string = overrides.reportsDir ?? join(import.meta.dir, '..', 'reports');
+  const reportsDir: string = overrides.reportsDir ?? (env.REPORTS_DIR || join(import.meta.dir, '..', 'reports'));
+  const dispatcher: IJobDispatcher = overrides.dispatcher ?? (env.WORKER_FUNCTION_NAME
+    ? new LambdaJobDispatcher(new AwsLambdaInvoker(new LambdaClient({})), env.WORKER_FUNCTION_NAME)
+    : new InProcessJobDispatcher());
   const youtubeClient = overrides.youtubeClient ?? new YouTubeUserClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI, repos.oauthTokens);
   const googleOAuth = overrides.googleOAuth ?? new GoogleOAuth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI);
   const signer = new OAuthStateSigner(env.RATING_LINK_SECRET || randomBytes(32).toString('hex'));
@@ -133,6 +145,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     renderer,
     notifiers,
     reportsDir,
+    dispatcher,
   });
   const subscriptionRunner = new SubscriptionRunnerService({
     client: youtubeClient,
@@ -146,8 +159,10 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     renderer,
     notifiers,
     reportsDir,
+    dispatcher,
   });
   const runsService = new RunsService(repos.runs, repos.videos);
+  const worker = new JobWorker(runner, subscriptionRunner, async (): Promise<void> => runDailyDigest({ repos, runner, subscriptionRunner }));
 
   return {
     env,
@@ -160,6 +175,8 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     notifiers,
     runner,
     subscriptionRunner,
+    dispatcher,
+    worker,
     topics: new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner),
     videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides),
     runs: runsService,
