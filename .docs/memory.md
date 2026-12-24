@@ -65,7 +65,7 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 - **`error-logs` alarm fires on any `level: error` line** (threshold 1 / 5 min). Expect noise if a run fails; that's intended.
 - **`.claude/settings.json` is untracked on `main`** (PR #19). Keep it out of every commit; it's in `.gitignore`.
 
-- **`ui/package.json` has npm `overrides`** (tar ^8, glob ^14, minimatch ^11, css-what ^8, semver@7 ^7.8.6), added
+- **`ui/package.json` has npm `overrides`** (tar ^8, glob ^14, minimatch ^11, css-what ^8, semver@7 ^7.8.6, beasties ^0.5.7 since 2026-12-24 for domutils >= 4.1), added
   2026-12-22 to clear Dependabot alerts in Angular 21 CLI/build tooling without a major Angular upgrade. They force
   majors the CLI did not ask for; `ng build`, `ng version` and tests pass. Remove them when moving to Angular 22.
 - **Google OAuth "Publish app" is greyed out until Branding has a home page and privacy policy URL.** Project

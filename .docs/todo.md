@@ -16,7 +16,7 @@
 - [X] PR #22 merged 2026-12-22 (`b2e31ea`); `main` matches prod
 - [X] Phone's account dsylvesterviii@gmail.com added to Play list "Davis only" (now 2 users) and the invite accepted on the phone 2026-12-22 18:49 CST (page: "You're a tester")
 - [ ] Install from Play on the phone — at 18:53 CST Play still said "Item not found" (tester access propagating); retry `market://details?id=ai.dsylvester.digest`, then confirm mobile sign-in
-- [ ] Plan the Angular 22 upgrade, then drop the `ui/package.json` overrides (tar, glob, minimatch, css-what, semver@7)
+- [ ] Plan the Angular 22 upgrade, then drop the `ui/package.json` overrides (tar, glob, minimatch, css-what, semver@7, beasties)
 - [ ] Optional ops: Atlas backups for the shared BJJ cluster (check tier), YouTube API quota watch, missed-run retry if the task restarts at 05:00
 
 ## Done
