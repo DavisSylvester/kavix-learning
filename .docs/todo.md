@@ -16,7 +16,8 @@
 - [X] PR #22 merged 2026-12-22 (`b2e31ea`); `main` matches prod
 - [X] Phone's account dsylvesterviii@gmail.com added to Play list "Davis only" (now 2 users) and the invite accepted on the phone 2026-12-22 18:49 CST (page: "You're a tester")
 - [ ] Install from Play on the phone — at 18:53 CST Play still said "Item not found" (tester access propagating); retry `market://details?id=ai.dsylvester.digest`, then confirm mobile sign-in
-- [ ] Plan the Angular 22 upgrade, then drop the `ui/package.json` overrides (tar, glob, minimatch, css-what, semver@7)
+- [X] Dependabot #234/#237/#238 (domutils) — beasties ^0.5.7 override, PR #27; npm audit 0, ng build, 32 UI tests, CI green
+- [ ] Plan the Angular 22 upgrade, then drop the `ui/package.json` overrides (tar, glob, minimatch, css-what, semver@7, beasties)
 - [ ] Optional ops: Atlas backups for the shared BJJ cluster (check tier), YouTube API quota watch, missed-run retry if the task restarts at 05:00
 
 ## Done
@@ -86,6 +87,6 @@
 - [X] Store listing, App content (sign-in details, target audience, data safety, ratings, ads, health) — App content "You're all caught up"; store listing "Ready to send for review"
 - [X] Data-deletion URL resolves — DNS fixed 2026-12-23 05:31 CST; Publishing overview "Your changes can now be sent for review"
 - [ ] Click "Submit 11 changes for review" — waiting on the owner's yes (publishes publicly once approved)
-- [ ] Declare trader status — owner only, due Feb 2027
-- [ ] Verify the reviewer account signs in without MFA — sign in once with `play-reviewer@kavixlearning.dsylvester.ai`
+- [ ] Declare trader status (owner chose "not a trader" 2026-12-24) — blocked: "Get started" is disabled with "Only the account owner can declare the trader status"; the Chrome profile used is not the account owner. Console calls 8684779075444484095 an *Organization account* with Davaco users (davaco.developer@gmail.com, expired davaco.com invites, ct-expense-publisher service account); owner must sign in as the account owner, and confirm "not a trader" still fits an organization account
+- [ ] Verify the reviewer account signs in without MFA — 2026-12-24: reviewer has 0 MFA enrollments, no MFA in repo Action code, e2e users in the same group passed cloud sign-in 2026-12-23; tenant MFA policy unread (provisioner M2M has only user scopes; CLI session expired). Final proof: owner signs in once as the reviewer
 - [ ] Optional: Auth0 Action `youtube-digest-allowlist` deny message still says the old name — change to "Kavix Learning"
