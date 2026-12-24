@@ -2,7 +2,7 @@ name: kavix_learning
 description: "Kavix Learning mobile app"
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.11.1
@@ -29,6 +29,15 @@ dev_dependencies:
   riverpod_generator: ^2.6.5
   mocktail: ^1.0.5
   http_mock_adapter: ^0.6.1
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: assets/branding/icon-1024.png
+  adaptive_icon_background: "#5b3fe6"
+  adaptive_icon_foreground: assets/branding/icon-foreground-1024.png

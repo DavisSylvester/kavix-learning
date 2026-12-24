@@ -106,3 +106,16 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 - Verified on the live site: /health and /ready 200 (~0.2 s), cloud Playwright 3/3, "Aluminum extrusion" search 95 found
   (48 + 47), 12 shortlisted, 6 in digest, ranker claude; schedule ENABLED cron(0 5 * * ? *) America/Chicago.
 - Deployed from branch `feature/lambda-move` before merge (PR open); the first scheduled Lambda digest is 2026-12-23 05:00 CST.
+
+## 2026-12-23/24 (CST): Play production release prepared
+
+- Built 1.0.1 (2) with new launcher icons (flutter_launcher_icons), store icon/feature graphic/screenshots in
+  `mobile/assets/branding/`, privacy and delete-account links in the app; owner uploaded the AAB to Production.
+- Filled every Play form with the owner: listing, content rating (IARC, teen), target audience 18+, ads, data safety,
+  health, sign-in details (reviewer account created via Auth0 CLI; M2M creation failed with 400, connection not enabled).
+- Failures: Sign-in details twice reloaded empty after "DONE" (fixed by Add-then-agent-Save); checkbox toggled twice by
+  a JS + ref click; Play blocked on "DNS could not be resolved" for the deletion page — root cause the mixed
+  Route 53/Cloudflare NS at the `.ai` registry, fixed via the Hostinger API (owner approved).
+- Privacy page: added `#account-deletion` anchor, router anchor scrolling, component scroll; deployed (cdk) and verified
+  scrollY 830 in Chrome.
+- Not done: the Play submit click (owner hasn't said yes). Session closed with PR #25 and this branch merged with admin.

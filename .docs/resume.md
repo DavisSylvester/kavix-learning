@@ -2,13 +2,14 @@
 
 ## Where to pick up
 
-PR #20 is merged (2026-12-22). Next: owner confirms the SNS alert email and switches the Google OAuth consent screen to
-"In production"; then check after 05:00 CST that the `digest-missed` alarm stays OK and the run log shows
-"Daily digest finished". Owner still owes: Play opt-in install + mobile sign-in check, key backup off the laptop.
+2026-12-24 (CST): the Play production release of Kavix Learning 1.0.1 (2) is fully prepared but **not submitted**.
+Next action: owner says yes, then in Play Console (app 4975616574540355346) Publishing overview click
+"Submit 11 changes for review". Managed publishing is off, so it goes public as soon as Google approves.
+PR #25 (Lambda) and the play-production-release PR were merged to `main` with admin at session close.
 
 ## Paths
 
-- Repo: `D:\projects\davisSylvester\youtube-daily-digest` (branch `feature/single-project-auth0`)
+- Repo: `D:\projects\davisSylvester\youtube-daily-digest` (trunk `main`)
 - Backend `src/` (Bun + Elysia, composition root `src/container.mts`); web `ui/` (Angular 21); mobile `mobile/` (Flutter);
   e2e `e2e/` (Playwright CLI); AWS `infra/aws/` (CDK); Auth0 Action source `infra/auth0/actions/`.
 - Docs: `docs/api-v2.md` (API contract), `docs/deploy-aws.md`, `docs/subscriptions.md`, `docs/ui-auth-and-e2e.md`,
@@ -28,6 +29,10 @@ PR #20 is merged (2026-12-22). Next: owner confirms the SNS alert email and swit
 - Mobile: Auth0, Dio interceptor, all features, YouTube player overlay; Android minSdk 26; debug-only cleartext config.
 - e2e: `playwright.config.ts` honours `E2E_BASE_URL`.
 - `infra/aws/`: single stack `kavix-learning-app-prod` (old `youtube-digest-app-prod` deleted 2026-12-23; digest.dsylvester.ai is offline) (Lambda api + worker functions, EventBridge Scheduler, S3 + CloudFront, ACM, Route 53, secrets; no VPC/ALB/ECS since 2026-12-23).
+- Play release (2026-12-24): `mobile/pubspec.yaml` 1.0.1+2 + flutter_launcher_icons; `mobile/assets/branding/` (icon,
+  feature graphic, 3 phone screenshots, mark.svg); regenerated Android mipmaps/adaptive icon and iOS AppIcon set;
+  `app_config.dart` privacyPolicyUrl/supportEmail; privacy + delete-account links in sign-in and settings screens;
+  `ui/.../privacy` invite-only text + `#account-deletion` section; `ui/src/app/app.config.ts` anchor scrolling.
 - `.gitignore`: `.env.*.local`, `infra/aws/cdk.out`, `.config/`, `.claude/*settings*.json`.
 
 ## Commands
