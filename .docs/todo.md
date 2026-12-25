@@ -16,8 +16,14 @@
 - [ ] Weekly / daily emails are off in the cloud — `EMAIL_FROM` / `EMAIL_TO` are empty in the CDK env; set them (with a Resend-verified sender) to send any email
 - [X] Push notifications — Firebase project `kavix-learning`, Android app registered, `fcm-sender` key in the secret, Lambdas restarted; test message delivered to the emulator 2026-12-25 12:17 CST
 - [ ] Play Data safety: declare "Device or other IDs" (the FCM token) — owner's declaration, before the next Play upload
-- [ ] Ship a Play build with push: `flutter build appbundle --release --dart-define-from-file=env/firebase.json` (env file is git-ignored; see mobile/README.md)
+- [ ] Publish 1.0.2 (3) after 1.0.1 (2) clears review (owner's choice 2026-12-25) — AAB built 12:29 CST at `mobile/build/app/outputs/bundle/release/app-release.aab` (55 MB, push on, minSdk 36). Owner uploads it to a new Production release, declares "Device or other IDs" in Data safety, then send for review
+- [ ] 1.0.1 (2) in Production review since 2026-12-25 (full rollout, 177 countries); app still in the Davaco account while the transfer to the personal account completes
 - [X] Play: minSdk 36 (Android 16+) — approved by the owner 2026-12-25
+- [X] Version 1.0.2 (3) in `mobile/pubspec.yaml` — PR #36 (`release/mobile-1.0.2`), CI 6/6 green; merged with admin at session close 2026-12-25
+- [X] Screenshots of all 14 mobile screens — `docs/images/mobile-screens/01..14-*.png` plus `docs/images/mobile-screens-overview.png`, captured by `e2e/android/screens.mts`; committed with PR #36
+- [ ] Screenshot findings: Stats still shows star ratings (thumbs elsewhere); Digest, Runs, Stats, Blocked and Settings are not fully glass; the mini player covers the bottom of lists
+- [ ] Davaco payments profile "urgent issue" (Play Console, 2026-12-19): Google wants tax-verification documents for Davaco, LP (W-9/EIN letter) — owner only; does not block the app (free, $0 earnings) and stops mattering for Kavix once the app moves to the personal account
+- [ ] Play account transfer Davaco (8684779075444484095) → personal (5565538288124404703) — in progress, owner
 
 
 - [X] Connect YouTube in the cloud — Web OAuth client, connected 2026-12-21; cloud subscription run 878c856c succeeded (149 found, 31 emailed, ranker claude)
@@ -106,7 +112,7 @@
 - [X] AAB 1.0.1 (2) on the production track — Play shows "Ready to release", API 26+, target SDK 36, 9.49 MB
 - [X] Store listing, App content (sign-in details, target audience, data safety, ratings, ads, health) — App content "You're all caught up"; store listing "Ready to send for review"
 - [X] Data-deletion URL resolves — DNS fixed 2026-12-23 05:31 CST; Publishing overview "Your changes can now be sent for review"
-- [ ] Click "Submit 11 changes for review" — waiting on the owner's yes (publishes publicly once approved)
+- [X] Click "Submit 11 changes for review" — submitted; Play Console home 2026-12-25 shows "Publishing submissions: 1 app, 1 in review", Production 0 apps
 - [ ] Declare trader status (owner chose "not a trader" 2026-12-24) — blocked: "Get started" is disabled with "Only the account owner can declare the trader status"; the Chrome profile used is not the account owner. Console calls 8684779075444484095 an *Organization account* with Davaco users (davaco.developer@gmail.com, expired davaco.com invites, ct-expense-publisher service account); owner must sign in as the account owner, and confirm "not a trader" still fits an organization account
 - [ ] Verify the reviewer account signs in without MFA — 2026-12-24: reviewer has 0 MFA enrollments, no MFA in repo Action code, e2e users in the same group passed cloud sign-in 2026-12-23; tenant MFA policy unread (provisioner M2M has only user scopes; CLI session expired). Final proof: owner signs in once as the reviewer
 - [ ] Optional: Auth0 Action `youtube-digest-allowlist` deny message still says the old name — change to "Kavix Learning"
@@ -114,7 +120,7 @@
 ## AI-assisted search feedback (design: docs/search-feedback-design.md)
 
 - [X] Phase 1 feedback capture — backend 76 tests, UI build + 32 tests, flutter analyze clean + 40 tests
-- [ ] Set `OWNER_SUB` (owner's Auth0 sub) in the app secret, then run `bun run migrate:ratings` against Atlas — needed for the owner's taste in shared runs and for email thumbs
+- [X] Set `OWNER_SUB` and run `migrate:ratings` — done 2026-12-25, see Go-live section
 - [X] Phase 1 merged with admin as PR #28 (`f7b0c34`), CI 6/6 green
 - [X] Phase 2 taste profile (Claude) and rerank — debounced tune job, topic_profiles, ranker taste block; 81 API tests
 - [X] Phase 2 merged with admin as PR #29 (`5d26e8e`), CI 6/6
@@ -125,6 +131,6 @@
 - [X] Phase 5 weekly email — weekly job + Sunday 08:00 CST schedule in CDK; 92 API tests
 - [ ] Deploy (cdk) to create the weekly schedule, then invoke the worker once with `{"type":"weekly"}` to see the email
 - [X] Phase 6 push notifications (FCM) code — devices API, FCM v1 sender, mobile registration/tap; 96 API tests, mobile 45, debug APK builds
-- [ ] Create the Firebase project and service account for push — owner (account + key creation), then set the secret and dart-defines (see resume.md)
+- [X] Create the Firebase project and service account for push — done 2026-12-25, see Go-live section
 - [ ] Declare "Device or other IDs" (FCM token) in Play Data safety once push ships
 

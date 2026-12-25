@@ -2,6 +2,13 @@
 
 ## Where to pick up
 
+2026-12-25 (CST, close): everything is merged to `main` (PR #36 = version 1.0.2 (3) + screenshots). Cloud is green.
+Next action: when Play shows 1.0.1 (2) approved (Davaco account, Chrome `u/3`), the owner uploads
+`mobile/build/app/outputs/bundle/release/app-release.aab` (1.0.2 (3); rebuild with
+`flutter build appbundle --release --dart-define-from-file=env/firebase.json` if it is gone) to a new Production
+release and declares "Device or other IDs" in Data safety; then send for review (confirm with the owner first).
+Screens: `cd e2e && ANDROID_SERIAL=emulator-5570 node android/screens.mts` (dev aid).
+
 2026-12-25 (CST, later): search feedback is LIVE (OWNER_SUB set, deployed, ratings migrated). Android e2e + video
 work (`docs/android-e2e.md`; run on your own emulator, e.g. `Pixel_API_36` on port 5570, `ANDROID_SERIAL=emulator-5570`).
 Next: owner decisions on cloud email (EMAIL_FROM/EMAIL_TO), Firebase for push, and whether minSdk 36 ships to Play.
