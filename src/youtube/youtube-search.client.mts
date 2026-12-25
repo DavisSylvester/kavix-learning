@@ -47,12 +47,12 @@ export class YouTubeSearchClient implements IVideoSearch {
     return recent.map((v) => {
       const d = details.get(v.videoId);
       const byTag = /#shorts?\b/i.test(`${v.title} ${v.description}`);
-      return { ...v, isShort: (d?.isShort ?? false) || byTag, defaultLanguage: d?.defaultLanguage ?? '' };
+      return { ...v, isShort: (d?.isShort ?? false) || byTag, defaultLanguage: d?.defaultLanguage ?? '', durationSeconds: d?.durationSeconds ?? null };
     });
   }
 
-  private async fetchDetails(videoIds: string[]): Promise<Map<string, { isShort: boolean; defaultLanguage: string }>> {
-    const result = new Map<string, { isShort: boolean; defaultLanguage: string }>();
+  private async fetchDetails(videoIds: string[]): Promise<Map<string, { isShort: boolean; defaultLanguage: string; durationSeconds: number | null }>> {
+    const result = new Map<string, { isShort: boolean; defaultLanguage: string; durationSeconds: number | null }>();
     for (let i = 0; i < videoIds.length; i += 50) {
       const batch = videoIds.slice(i, i + 50);
       try {
@@ -61,7 +61,7 @@ export class YouTubeSearchClient implements IVideoSearch {
           if (!item.id) continue;
           const secs = parseIsoDurationSeconds(item.contentDetails?.duration ?? '');
           const lang = (item.snippet?.defaultAudioLanguage ?? item.snippet?.defaultLanguage ?? '').toLowerCase();
-          result.set(item.id, { isShort: secs > 0 && secs <= 60, defaultLanguage: lang });
+          result.set(item.id, { isShort: secs > 0 && secs <= 60, defaultLanguage: lang, durationSeconds: secs > 0 ? secs : null });
         }
       } catch (err: unknown) {
         logger.warn('YouTube video details batch failed', { err: err instanceof Error ? err.message : String(err) });

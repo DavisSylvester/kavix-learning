@@ -15,4 +15,5 @@ export interface IVideo {
   source: VideoSource;
   parentCategory: string | null;
   subCategory: string | null;
+  durationSeconds?: number | null;
 }

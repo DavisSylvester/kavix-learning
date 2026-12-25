@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kavix_learning/features/feedback/widgets/feedback_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kavix_learning/features/player/models/play_item.dart';
 import 'package:kavix_learning/features/player/providers/player_provider.dart';
@@ -110,6 +111,10 @@ class _VideosScreenState extends ConsumerState<VideosScreen> {
                   playing: playingId == v.videoId,
                   onTap: () => ref.read(playerProvider.notifier).play(item),
                   onMenu: () => showVideoActions(context, ref, item, isShort: v.isShort),
+                  onThumb: (dir) => v.verdict == dir
+                      ? clearFeedback(context, ref, item)
+                      : giveFeedback(context, ref, item,
+                          verdict: dir, topicId: ref.read(videoFilterProvider).topicId),
                 );
               },
             ),

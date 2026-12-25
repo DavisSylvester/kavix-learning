@@ -119,3 +119,17 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 - Privacy page: added `#account-deletion` anchor, router anchor scrolling, component scroll; deployed (cdk) and verified
   scrollY 830 in Chrome.
 - Not done: the Play submit click (owner hasn't said yes). Session closed with PR #25 and this branch merged with admin.
+
+## 2026-12-24/25 (CST): AI-assisted search feedback, design and phase 1
+
+- Interviewed the owner (4 rounds) and wrote `docs/search-feedback-design.md`: thumbs + reason chips replace stars;
+  hard hides vs soft weights; reason scope (style/format everywhere, content per topic); per-user taste over shared runs;
+  Claude for rewrites/profiles, local-first for scoring; auto-refine with debounce + 1 page + daily cap 30; Better picks
+  section; owner-approved query diffs; tune prompt after 3 dislikes; weekly email; push later (FCM).
+- Owner asked for all 6 phases, each merged with admin. Phase 1 (branch `feature/search-feedback-p1`): `feedback` and
+  `taste_rules` collections, `POST/DELETE /v1/feedback`, `GET /v1/feedback/reasons`, taste in the rule score of topic and
+  subscription runs (owner's taste via `OWNER_SUB`), per-user hides/order in `/v1/videos` and `/v1/digest/latest`,
+  durations recorded (`durationSeconds`), stars removed from web and mobile, email links now thumbs, player thumbs and
+  early-exit prompt (<30% watched), `bun run migrate:ratings` to convert stars.
+- Failure worth knowing: a Python slice that deleted "to the next top-level class" in `mobile/lib/shared/widgets/common.dart`
+  also removed `confirmDialog`; restored from git and deleted by line range instead.

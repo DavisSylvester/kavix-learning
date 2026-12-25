@@ -27,6 +27,8 @@ export type VideoDoc = {
   source: 'topic' | 'subscription';
   parentCategory: string | null;
   subCategory: string | null;
+  /** Missing on videos stored before durations were recorded. */
+  durationSeconds?: number | null;
 };
 export type RunDoc = {
   _id: string;
@@ -101,6 +103,30 @@ export type OverrideDoc = {
   isShort: boolean | null;
   createdAt: Date;
 };
+export type FeedbackDoc = {
+  _id: ObjectId;
+  userId: string;
+  videoId: string;
+  topicId: string | null;
+  verdict: 'up' | 'down';
+  reasons: string[];
+  note: string | null;
+  surface: 'mobile' | 'web' | 'player' | 'email';
+  watchedSeconds: number | null;
+  createdAt: Date;
+};
+/** One learned rule for one user. `scope` is `global` or a topic id. */
+export type TasteRuleDoc = {
+  _id?: ObjectId;
+  userId: string;
+  scope: string;
+  kind: 'channel' | 'channel_block' | 'seen' | 'pattern' | 'duration_cap';
+  key: string;
+  weight: number;
+  value: number | null;
+  sourceVideoId: string | null;
+  updatedAt: Date;
+};
 export type OAuthTokenDoc = { _id: string; refreshToken: string; scope: string; updatedAt: Date };
 
 export type Collections = {
@@ -114,6 +140,8 @@ export type Collections = {
   blocks: Collection<BlockDoc>;
   overrides: Collection<OverrideDoc>;
   oauthTokens: Collection<OAuthTokenDoc>;
+  feedback: Collection<FeedbackDoc>;
+  tasteRules: Collection<TasteRuleDoc>;
 };
 
 /** Owns the Mongo connection. Created once in the composition root and shared through DI. */
@@ -150,6 +178,8 @@ export class MongoDatabase {
       blocks: db.collection<BlockDoc>('blocks'),
       overrides: db.collection<OverrideDoc>('overrides'),
       oauthTokens: db.collection<OAuthTokenDoc>('oauthTokens'),
+      feedback: db.collection<FeedbackDoc>('feedback'),
+      tasteRules: db.collection<TasteRuleDoc>('taste_rules'),
     };
   }
 
@@ -189,6 +219,10 @@ export class MongoDatabase {
       c.preferences.createIndex({ kind: 1, topicId: 1, key: 1 }, { unique: true }),
       c.blocks.createIndex({ type: 1, id: 1 }, { unique: true }),
       c.overrides.createIndex({ kind: 1, videoId: 1 }, { unique: true }),
+      c.feedback.createIndex({ userId: 1, videoId: 1 }, { unique: true }),
+      c.feedback.createIndex({ userId: 1, topicId: 1, createdAt: -1 }),
+      c.feedback.createIndex({ topicId: 1, createdAt: -1 }),
+      c.tasteRules.createIndex({ userId: 1, scope: 1, kind: 1, key: 1 }, { unique: true }),
     ]);
   }
 }

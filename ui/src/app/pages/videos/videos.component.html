@@ -187,19 +187,14 @@
                     class="fw-semibold text-decoration-none link-dark"
                     [title]="video.title"
                   >{{ video.title }}</a>
-                  <div class="video-rating">
-                    @for (star of stars; track star) {
-                      <button
-                        class="btn btn-link p-0 me-1 star-btn"
-                        [class.text-warning]="(video.rating ?? 0) >= star"
-                        [class.text-muted]="(video.rating ?? 0) < star"
-                        [disabled]="state.submittingRating()"
-                        [attr.data-testid]="'star-' + star"
-                        (click)="state.setRating(video.videoId, star)"
-                        [title]="'Rate ' + star + ' star' + (star === 1 ? '' : 's')"
-                      >★</button>
-                    }
-                  </div>
+                  <app-feedback-chips
+                    [verdict]="video.verdict"
+                    [reasons]="state.reasons()"
+                    [busy]="state.isSavingFeedback(video.videoId)"
+                    [inTopic]="state.topicFilter() !== null"
+                    (submitted)="state.sendFeedback(video, $event)"
+                    (cleared)="state.clearFeedback(video)"
+                  />
                 </div>
               </div>
             </td>

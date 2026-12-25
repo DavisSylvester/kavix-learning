@@ -1,4 +1,6 @@
-import type { Video, VideoSource } from '../types/index.mjs';
+import type { Verdict, Video, VideoSource } from '../types/index.mjs';
+import type { FeedbackRepository } from '../repository/feedback.repository.mjs';
+import type { TasteRepository } from '../repository/taste.repository.mjs';
 import type { VideosRepository } from '../repository/videos.repository.mjs';
 import type { RunsRepository } from '../repository/runs.repository.mjs';
 import type { RatingsRepository } from '../repository/ratings.repository.mjs';
@@ -6,7 +8,8 @@ import type { QueueRepository } from '../repository/queue.repository.mjs';
 import type { OverridesRepository } from '../repository/overrides.repository.mjs';
 import type { IVideoExclusions } from '../interfaces/index.mjs';
 
-export type VideoWithRating = Video & { rating: number | null };
+/** `rating` is the legacy 1-5 star value; `verdict` and `reasons` are the caller's thumbs feedback. */
+export type VideoWithRating = Video & { rating: number | null; verdict: Verdict | null; reasons: string[] };
 
 export type VideoListParams = {
   page: number;
@@ -29,11 +32,15 @@ export class VideosService {
     private readonly queue: QueueRepository,
     private readonly exclusions: IVideoExclusions,
     private readonly overrides: OverridesRepository,
+    private readonly feedback: FeedbackRepository,
+    private readonly taste: TasteRepository,
   ) {}
 
-  public async list(p: VideoListParams): Promise<{ videos: VideoWithRating[]; total: number; page: number; pageSize: number }> {
+  /** `userId` = the caller: their hides apply and their verdicts are attached. */
+  public async list(p: VideoListParams, userId: string | null = null): Promise<{ videos: VideoWithRating[]; total: number; page: number; pageSize: number }> {
     const videoIds = p.topicId !== null ? await this.runs.videoIdsForTopic(p.topicId) : null;
     const blocked = await this.exclusions.current();
+    const taste = await this.taste.load(userId, p.topicId);
     const publishedAfter = p.publishedWithinDays !== null ? new Date(Date.now() - p.publishedWithinDays * 24 * 3600 * 1000) : null;
     const page = await this.videos.query({
       page: p.page,
@@ -45,12 +52,19 @@ export class VideosService {
       source: p.source,
       category: p.category,
       publishedAfter,
-      excludeVideoIds: blocked.videoIds,
-      excludeChannelIds: blocked.channelIds,
+      excludeVideoIds: [...blocked.videoIds, ...taste.seenVideos],
+      excludeChannelIds: [...blocked.channelIds, ...taste.blockedChannels],
     });
-    const ratings = await this.ratings.latestByVideo(page.videos.map((v) => v.videoId));
+    const ids = page.videos.map((v) => v.videoId);
+    const ratings = await this.ratings.latestByVideo(ids);
+    const verdicts = userId ? await this.feedback.verdictsFor(userId, ids) : new Map<string, { verdict: Verdict; reasons: string[] }>();
     return {
-      videos: page.videos.map((v) => ({ ...v, rating: ratings.get(v.videoId) ?? null })),
+      videos: page.videos.map((v) => ({
+        ...v,
+        rating: ratings.get(v.videoId) ?? null,
+        verdict: verdicts.get(v.videoId)?.verdict ?? null,
+        reasons: verdicts.get(v.videoId)?.reasons ?? [],
+      })),
       total: page.total,
       page: p.page,
       pageSize: p.pageSize,
@@ -90,7 +104,12 @@ export class VideosService {
   public async delete(videoId: string): Promise<boolean> {
     const deleted = await this.videos.delete(videoId);
     if (!deleted) return false;
-    await Promise.all([this.runs.deleteVideoEverywhere(videoId), this.ratings.deleteForVideo(videoId), this.queue.removeVideoForAll(videoId)]);
+    await Promise.all([
+      this.runs.deleteVideoEverywhere(videoId),
+      this.ratings.deleteForVideo(videoId),
+      this.feedback.deleteForVideo(videoId),
+      this.queue.removeVideoForAll(videoId),
+    ]);
     return true;
   }
 }

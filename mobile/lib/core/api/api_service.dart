@@ -4,6 +4,8 @@ import 'package:kavix_learning/core/api/api_client.dart';
 import 'package:kavix_learning/core/api/json_helpers.dart';
 import 'package:kavix_learning/core/auth/auth_provider.dart';
 import 'package:kavix_learning/features/digest/models/digest.dart';
+import 'package:kavix_learning/features/feedback/models/feedback_result.dart';
+import 'package:kavix_learning/features/feedback/models/reason_info.dart';
 import 'package:kavix_learning/features/manage/models/block_entry.dart';
 import 'package:kavix_learning/features/queue/models/queue_item.dart';
 import 'package:kavix_learning/features/runs/models/run.dart';
@@ -157,12 +159,35 @@ class ApiService {
   Future<void> deleteVideo(String videoId) =>
       _dio.delete<dynamic>('/videos/$videoId');
 
-  Future<void> rateVideo(String videoId, int rating, {String? topicId}) =>
-      _dio.post<dynamic>('/ratings', data: {
-        'videoId': videoId,
-        'rating': rating,
-        'topicId': ?topicId,
-      });
+  // Feedback (thumbs + reason chips) -----------------------------------
+
+  Future<List<ReasonInfo>> getFeedbackReasons() async {
+    final body = await _obj(_dio.get<dynamic>('/feedback/reasons'));
+    return asMapList(body['reasons']).map(ReasonInfo.fromJson).toList();
+  }
+
+  Future<FeedbackResult> submitFeedback(
+    String videoId,
+    FeedbackChoice choice, {
+    String? topicId,
+    String surface = 'mobile',
+    double? watchedSeconds,
+  }) async {
+    final body = await _obj(_dio.post<dynamic>('/feedback', data: {
+      'videoId': videoId,
+      'verdict': choice.verdict,
+      'reasons': choice.reasons,
+      'note': ?choice.note,
+      'topicId': ?topicId,
+      'surface': surface,
+      'watchedSeconds': ?watchedSeconds,
+      'channelScope': choice.channelScope,
+    }));
+    return FeedbackResult.fromJson(body);
+  }
+
+  Future<void> removeFeedback(String videoId) =>
+      _dio.delete<dynamic>('/feedback/$videoId');
 
   // Runs & stats --------------------------------------------------------
 

@@ -170,6 +170,14 @@ export class RunsRepository {
     });
   }
 
+  /** The topic whose run found this video most recently (null for subscription-only videos). */
+  public async latestTopicForVideo(videoId: string): Promise<string | null> {
+    return guard('runs.latestTopicForVideo', async () => {
+      const doc = await this.mongo.collections.runVideos.find({ videoId, topicId: { $ne: null } }).sort({ _id: -1 }).limit(1).next();
+      return doc?.topicId ?? null;
+    });
+  }
+
   public async videoCountsByTopic(): Promise<Map<string, number>> {
     return guard('runs.videoCountsByTopic', async () => {
       const rows = await this.mongo.collections.runVideos

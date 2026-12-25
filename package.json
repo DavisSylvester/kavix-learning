@@ -8,6 +8,7 @@
     "run-all": "bun src/jobs/run-all.mts",
     "run-subscriptions": "bun src/jobs/run-subscriptions.mts",
     "import:yt-sub-digest": "bun src/scripts/import-yt-sub-digest.mts",
+    "migrate:ratings": "bun src/scripts/migrate-ratings-to-feedback.mts",
     "test": "bun test",
     "lint": "bun x --no-install eslint src",
     "lint:fix": "bun x --no-install eslint src --fix",

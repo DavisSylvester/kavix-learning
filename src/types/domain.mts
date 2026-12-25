@@ -46,6 +46,8 @@ export const VideoSchema = Type.Object({
   source: VideoSourceSchema,
   parentCategory: Nullable(Type.String()),
   subCategory: Nullable(Type.String()),
+  /** Null when unknown (stored before durations were recorded). */
+  durationSeconds: Nullable(Type.Number()),
 });
 export type Video = Static<typeof VideoSchema>;
 

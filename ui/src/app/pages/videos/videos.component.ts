@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { PUBLISHED_WITHIN_PRESETS, VideosStateService } from '../../services/videos-state.service';
 import { QueueStateService } from '../../services/queue-state.service';
 import { QueuePanelComponent } from '../../components/queue-panel/queue-panel.component';
+import { FeedbackChipsComponent } from '../../components/feedback-chips/feedback-chips.component';
 
 interface YTPlayerEvent {
   data: number;
@@ -22,7 +23,7 @@ type YTWindow = Window & {
 @Component({
   selector: 'app-videos',
   standalone: true,
-  imports: [FormsModule, DatePipe, QueuePanelComponent],
+  imports: [FormsModule, DatePipe, QueuePanelComponent, FeedbackChipsComponent],
   templateUrl: './videos.component.html',
   styleUrl: './videos.component.scss',
 })
@@ -34,7 +35,6 @@ export class VideosComponent implements OnInit, OnDestroy {
   private readonly route: ActivatedRoute = inject(ActivatedRoute);
 
   readonly withinPresets: readonly { label: string; value: string }[] = PUBLISHED_WITHIN_PRESETS;
-  readonly stars: readonly number[] = [1, 2, 3, 4, 5];
 
   private ytPlayer: YTPlayer | null = null;
   private ytApiReady = false;
@@ -69,6 +69,7 @@ export class VideosComponent implements OnInit, OnDestroy {
     this.state.loadVideos();
     this.state.loadTopics();
     this.state.loadCategories();
+    this.state.loadReasons();
 
     const win = window as YTWindow;
     if (win.YT?.Player) {

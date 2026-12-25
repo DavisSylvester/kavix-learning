@@ -110,6 +110,7 @@ export class YouTubeUserClient implements IYouTubeUserClient {
           url: `https://www.youtube.com/watch?v=${d.id}`,
           queryText: '',
           isShort: secs > 0 && secs <= 60,
+          durationSeconds: secs > 0 ? secs : null,
           defaultLanguage: (d.snippet.defaultAudioLanguage ?? d.snippet.defaultLanguage ?? '').toLowerCase(),
         });
       }

@@ -17,6 +17,10 @@ class Video {
   final String? subCategory;
   final int? rating;
 
+  /// The caller's thumbs verdict (`up`/`down`) and chips.
+  final String? verdict;
+  final List<String> reasons;
+
   const Video({
     required this.videoId,
     required this.title,
@@ -33,6 +37,8 @@ class Video {
     this.parentCategory,
     this.subCategory,
     this.rating,
+    this.verdict,
+    this.reasons = const [],
   });
 
   factory Video.fromJson(Map<String, dynamic> json) => Video(
@@ -51,10 +57,15 @@ class Video {
         parentCategory: asStringOrNull(json['parentCategory']),
         subCategory: asStringOrNull(json['subCategory']),
         rating: asIntOrNull(json['rating']),
+        verdict: asStringOrNull(json['verdict']),
+        reasons: (json['reasons'] is List ? json['reasons'] as List : const []).map((e) => e.toString()).toList(),
       );
 
   Video copyWith({
     int? rating,
+    String? verdict,
+    bool clearVerdict = false,
+    List<String>? reasons,
     bool? isShort,
     String? parentCategory,
     String? subCategory,
@@ -75,6 +86,8 @@ class Video {
         parentCategory: parentCategory ?? this.parentCategory,
         subCategory: subCategory ?? this.subCategory,
         rating: rating ?? this.rating,
+        verdict: clearVerdict ? null : (verdict ?? this.verdict),
+        reasons: clearVerdict ? const [] : (reasons ?? this.reasons),
       );
 
   String get youtubeUrl => isShort

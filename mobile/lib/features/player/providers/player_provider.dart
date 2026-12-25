@@ -1,6 +1,8 @@
 ﻿import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kavix_learning/features/feedback/logic/early_exit.dart';
+import 'package:kavix_learning/features/feedback/models/early_exit.dart';
 import 'package:kavix_learning/features/player/models/play_item.dart';
 import 'package:kavix_learning/features/queue/logic/playback_list.dart';
 import 'package:kavix_learning/features/queue/models/queue_item.dart';
@@ -43,7 +45,15 @@ class PlayerUiState {
 class PlayerNotifier extends Notifier<PlayerUiState> {
   YoutubePlayerController? _controller;
   StreamSubscription<YoutubePlayerValue>? _sub;
+  StreamSubscription<YoutubeVideoState>? _posSub;
   PlayerState? _lastState;
+  double _position = 0;
+  double _duration = 0;
+
+  /// Videos the user already gave a verdict on (no early-exit prompt for them).
+  final Set<String> _judged = {};
+
+  void markJudged(String videoId) => _judged.add(videoId);
 
   YoutubePlayerController? get controller => _controller;
 
@@ -51,6 +61,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
   PlayerUiState build() {
     ref.onDispose(() {
       _sub?.cancel();
+      _posSub?.cancel();
       _controller?.close();
     });
     // Keep the playback order in step with the server queue (reorder/remove).
@@ -70,6 +81,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
 
   /// Plays [item] now; the server queue continues after it.
   void play(PlayItem item, {bool expand = true}) {
+    if (state.current?.videoId != item.videoId) _leaving();
     final list = PlaybackList.startWith(item, _queueItems);
     state = state.copyWith(
       list: list,
@@ -95,6 +107,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
 
   void next() {
     if (!state.list.hasNext) return;
+    _leaving();
     final list = state.list.next();
     state = state.copyWith(list: list, playing: true, clearError: true);
     _load(list.current!);
@@ -102,6 +115,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
 
   void previous() {
     if (!state.list.hasPrevious) return;
+    _leaving();
     final list = state.list.previous();
     state = state.copyWith(list: list, playing: true, clearError: true);
     _load(list.current!);
@@ -111,6 +125,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
     final list = state.list.jumpTo(index);
     final cur = list.current;
     if (cur == null) return;
+    if (cur.videoId != state.current?.videoId) _leaving();
     state = state.copyWith(list: list, playing: true, clearError: true);
     _load(cur);
   }
@@ -130,6 +145,7 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
 
   /// Stops playback and hides the mini player.
   void close() {
+    _leaving();
     _controller?.pauseVideo();
     state = const PlayerUiState();
   }
@@ -149,12 +165,17 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
       );
       _controller = c;
       _sub = c.stream.listen(_onValue);
+      _posSub = c.videoStateStream.listen((v) => _position = v.position.inMilliseconds / 1000);
     } else {
       existing.loadVideoById(videoId: item.videoId);
     }
+    _position = 0;
+    _duration = 0;
   }
 
   void _onValue(YoutubePlayerValue v) {
+    final secs = v.metaData.duration.inMilliseconds / 1000;
+    if (secs > 0) _duration = secs;
     final prev = _lastState;
     _lastState = v.playerState;
 
@@ -176,9 +197,27 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
 
   /// Auto-advance, like the web player. Public for tests.
   void onEnded() {
+    _position = _duration; // watched to the end: no early-exit prompt
     if (state.list.hasNext) next();
+  }
+
+  /// Called before leaving the current video: asks for feedback if it was left early.
+  void _leaving() {
+    final item = state.current;
+    if (item == null) return;
+    if (shouldPromptEarlyExit(
+      watchedSeconds: _position,
+      durationSeconds: _duration,
+      alreadyJudged: _judged.contains(item.videoId),
+    )) {
+      _judged.add(item.videoId);
+      ref.read(earlyExitProvider.notifier).state = EarlyExit(item, _position);
+    }
   }
 }
 
 final playerProvider =
     NotifierProvider<PlayerNotifier, PlayerUiState>(PlayerNotifier.new);
+
+/// The latest video left early (the overlay shows the feedback sheet, then clears it).
+final earlyExitProvider = StateProvider<EarlyExit?>((ref) => null);

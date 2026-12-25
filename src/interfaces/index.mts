@@ -21,3 +21,6 @@ export type { IGoogleOAuth } from './i-google-oauth.mjs';
 export type { ISubscriptionRunnerDeps } from './i-subscription-runner-deps.mjs';
 export type { IJobDispatcher } from './i-job-dispatcher.mjs';
 export type { ILambdaInvoker } from './i-lambda-invoker.mjs';
+export type { ITaste } from './i-taste.mjs';
+export type { ITasteVideo } from './i-taste-video.mjs';
+export type { IReasonInfo } from './i-reason-info.mjs';

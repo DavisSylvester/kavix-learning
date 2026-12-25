@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { IFoundVideo, IRankingHints, ISubscriptionRunnerDeps } from '../interfaces/index.mjs';
+import type { IFoundVideo, IRankingHints, ISubscriptionRunnerDeps, ITasteVideo } from '../interfaces/index.mjs';
+import { isHidden, tasteAdjustment } from '../feedback/taste.mjs';
 import { logger } from '../config/logger.mjs';
 import { saveDigestReport } from '../digest/report-writer.mjs';
 
@@ -93,7 +94,8 @@ export class SubscriptionRunnerService {
       }
 
       // Shorts are stored but not ranked or emailed.
-      const candidates = found.filter((v) => !v.isShort);
+      const taste = await this.deps.taste.load(this.deps.ownerSub || null, null);
+      const candidates = found.filter((v) => !v.isShort && !isHidden(tasteVideoOf(v), taste));
       const channelPrefs = await preferences.scoreMap('channel', null);
       const categoryPrefs = await preferences.scoreMap('category', null);
       const hints: IRankingHints = { knownCategories: await videos.listCategories(), channelCategoryHints: await overrides.channelCategoryHints() };
@@ -119,7 +121,7 @@ export class SubscriptionRunnerService {
           const subCategory = override ? override.subCategory : (r.subCategory || null);
           const channelPref = channelPrefs.get(v.channelId ?? '') ?? 0;
           const categoryPref = categoryPrefs.get(parentCategory) ?? 0;
-          const ruleScore = 5 + 5 * Math.max(-1, Math.min(1, 0.6 * channelPref + 0.4 * categoryPref));
+          const ruleScore = 5 + 5 * Math.max(-1, Math.min(1, 0.6 * channelPref + 0.4 * categoryPref)) + tasteAdjustment(tasteVideoOf(v), taste);
           const finalScore = ruleScore * PREF_WEIGHT + r.relevanceScore * LLM_WEIGHT;
           await runs.scoreVideo(runId, v.videoId, { ruleScore, llmScore: r.relevanceScore, finalScore, reason: r.reason, summary: r.summary, tags: r.tags });
           await videos.setCategory(v.videoId, parentCategory, subCategory);
@@ -178,4 +180,8 @@ export class SubscriptionRunnerService {
     }
     return [...byCategory.values()].flatMap((list) => list.slice(0, TOP_PER_CATEGORY));
   }
+}
+
+function tasteVideoOf(v: IFoundVideo): ITasteVideo {
+  return { videoId: v.videoId, title: v.title, channelId: v.channelId, isShort: v.isShort, durationSeconds: v.durationSeconds ?? null };
 }

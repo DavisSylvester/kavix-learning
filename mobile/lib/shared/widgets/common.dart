@@ -108,32 +108,6 @@ class ServerStatusChip extends ConsumerWidget {
   }
 }
 
-class StarRating extends StatelessWidget {
-  final int? value;
-  final ValueChanged<int>? onChanged;
-  final double size;
-
-  const StarRating({super.key, this.value, this.onChanged, this.size = 22});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 1; i <= 5; i++)
-          GestureDetector(
-            onTap: onChanged == null ? null : () => onChanged!(i),
-            child: Icon(
-              (value ?? 0) >= i ? Icons.star : Icons.star_border,
-              size: size,
-              color: kWarningYellow,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,

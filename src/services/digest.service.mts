@@ -2,6 +2,8 @@ import type { Run, RunVideoDetail, VideoSource } from '../types/index.mjs';
 import type { IVideoExclusions } from '../interfaces/index.mjs';
 import type { RunsRepository } from '../repository/runs.repository.mjs';
 import type { RunsService } from './runs.service.mjs';
+import type { TasteRepository } from '../repository/taste.repository.mjs';
+import { isHidden, tasteAdjustment } from '../feedback/taste.mjs';
 
 export type DigestSection = { category: string; videos: RunVideoDetail[] };
 export type LatestDigest = { generatedAt: string | null; sections: DigestSection[] };
@@ -13,9 +15,11 @@ export class DigestService {
     private readonly runs: RunsRepository,
     private readonly runsService: RunsService,
     private readonly exclusions: IVideoExclusions,
+    private readonly taste: TasteRepository,
   ) {}
 
-  public async latest(source: VideoSource | null): Promise<LatestDigest> {
+  /** `userId` = the caller: their hides apply and the order follows their taste. */
+  public async latest(source: VideoSource | null, userId: string | null = null): Promise<LatestDigest> {
     const runs: Run[] = [];
     if (source !== 'subscription') runs.push(...(await this.runs.latestSuccessPerTopic()));
     if (source !== 'topic') {
@@ -23,21 +27,22 @@ export class DigestService {
       if (sub) runs.push(sub);
     }
     const blocked = await this.exclusions.current();
-    const picked: RunVideoDetail[] = [];
+    const picked: { v: RunVideoDetail; personal: number }[] = [];
     const seen = new Set<string>();
     for (const run of runs) {
+      const taste = await this.taste.load(userId, run.topicId);
       const detail = await this.runsService.videosFor(run.id);
       for (const v of detail?.videos ?? []) {
         if (!v.includedInEmail || blocked.videoIds.includes(v.videoId)) continue;
         if (v.channelId !== null && blocked.channelIds.includes(v.channelId)) continue;
-        if (seen.has(v.videoId)) continue;
+        if (seen.has(v.videoId) || isHidden(v, taste)) continue;
         seen.add(v.videoId);
-        picked.push(v);
+        picked.push({ v, personal: v.finalScore + tasteAdjustment(v, taste) * 0.55 });
       }
     }
-    picked.sort((a, b) => b.finalScore - a.finalScore);
+    picked.sort((a, b) => b.personal - a.personal);
     const sections = new Map<string, RunVideoDetail[]>();
-    for (const v of picked) {
+    for (const { v } of picked) {
       const key = v.parentCategory ?? 'Uncategorized';
       sections.set(key, [...(sections.get(key) ?? []), v]);
     }

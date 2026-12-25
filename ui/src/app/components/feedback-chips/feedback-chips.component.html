@@ -1,0 +1,65 @@
+<div class="feedback" data-testid="feedback">
+  <div class="thumbs">
+    <button
+      type="button"
+      class="thumb"
+      [class.active]="verdict() === 'up'"
+      [class.open]="open() === 'up'"
+      [disabled]="busy()"
+      data-testid="thumb-up"
+      [attr.aria-pressed]="verdict() === 'up'"
+      [title]="verdict() === 'up' ? 'You liked this (click to undo)' : 'More like this'"
+      (click)="thumb('up')"
+    >&#128077;</button>
+    <button
+      type="button"
+      class="thumb"
+      [class.active]="verdict() === 'down'"
+      [class.open]="open() === 'down'"
+      [disabled]="busy()"
+      data-testid="thumb-down"
+      [attr.aria-pressed]="verdict() === 'down'"
+      [title]="verdict() === 'down' ? 'You passed on this (click to undo)' : 'Not for me'"
+      (click)="thumb('down')"
+    >&#128078;</button>
+  </div>
+
+  @if (open(); as dir) {
+    <div class="panel" data-testid="feedback-panel" role="group" [attr.aria-label]="dir === 'up' ? 'What was good?' : 'What was off?'">
+      <div class="panel-title">{{ dir === 'up' ? 'What was good?' : 'What was off?' }}</div>
+      <div class="chips">
+        @for (chip of chips(); track chip.id) {
+          <button
+            type="button"
+            class="chip"
+            [class.selected]="picked().has(chip.id)"
+            [class.hard]="chip.scope === 'hard'"
+            [attr.data-testid]="'chip-' + chip.id"
+            [attr.aria-pressed]="picked().has(chip.id)"
+            [title]="chip.scope === 'topic' ? 'Applies to this topic' : chip.scope === 'global' ? 'Applies everywhere' : 'Hides it'"
+            (click)="toggle(chip.id)"
+          >{{ chip.label }}</button>
+        }
+      </div>
+      @if (blocksChannel() && inTopic()) {
+        <div class="scope">
+          <label><input type="radio" name="channelScope" value="global" [ngModel]="channelScope()" (ngModelChange)="channelScope.set($event)" /> Hide everywhere</label>
+          <label><input type="radio" name="channelScope" value="topic" [ngModel]="channelScope()" (ngModelChange)="channelScope.set($event)" /> Only in this topic</label>
+        </div>
+      }
+      <textarea
+        class="note"
+        rows="2"
+        maxlength="2000"
+        placeholder="Anything else? (optional)"
+        data-testid="feedback-note"
+        [ngModel]="note()"
+        (ngModelChange)="note.set($event)"
+      ></textarea>
+      <div class="actions">
+        <button type="button" class="btn btn-sm btn-link" (click)="cancel()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" data-testid="feedback-save" [disabled]="busy()" (click)="save()">Save</button>
+      </div>
+    </div>
+  }
+</div>

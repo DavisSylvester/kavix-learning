@@ -24,6 +24,7 @@ export class VideosRepository {
             thumbnailUrl: video.thumbnailUrl,
             isShort: video.isShort,
             defaultLanguage: video.defaultLanguage,
+            ...(video.durationSeconds !== undefined && video.durationSeconds !== null ? { durationSeconds: video.durationSeconds } : {}),
           },
           $setOnInsert: { firstSeenAt: new Date(), source, parentCategory: null, subCategory: null },
         },
@@ -130,6 +131,7 @@ export class VideosRepository {
       source: doc.source ?? 'topic',
       parentCategory: doc.parentCategory ?? null,
       subCategory: doc.subCategory ?? null,
+      durationSeconds: doc.durationSeconds ?? null,
     });
   }
 }

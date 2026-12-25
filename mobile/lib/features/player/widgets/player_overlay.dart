@@ -2,6 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kavix_learning/features/feedback/models/early_exit.dart';
+import 'package:kavix_learning/features/feedback/widgets/feedback_sheet.dart';
+import 'package:kavix_learning/features/player/models/play_item.dart';
 import 'package:kavix_learning/features/player/providers/player_provider.dart';
 import 'package:kavix_learning/features/videos/widgets/video_actions.dart';
 import 'package:kavix_learning/shared/theme.dart';
@@ -56,6 +59,12 @@ class _PlayerOverlayState extends ConsumerState<PlayerOverlay> {
 
     ref.listen<bool>(playerProvider.select((s) => s.expanded), (prev, next) {
       if (!next) SystemChrome.setPreferredOrientations(const []);
+    });
+    ref.listen<EarlyExit?>(earlyExitProvider, (prev, next) {
+      if (next == null) return;
+      ref.read(earlyExitProvider.notifier).state = null;
+      giveFeedback(context, ref, next.item,
+          verdict: 'down', surface: 'player', watchedSeconds: next.watchedSeconds, heading: 'Left early. What was off?');
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncSystemUi(expanded: state.expanded, landscape: landscape);
@@ -272,9 +281,16 @@ class PlayerScreen extends ConsumerWidget {
           spacing: 4,
           children: [
             TextButton.icon(
-              onPressed: () => rateVideo(context, ref, item),
-              icon: const Icon(Icons.star_outline),
-              label: const Text('Rate'),
+              key: const ValueKey('player-thumb-up'),
+              onPressed: () => _thumb(context, ref, item, 'up'),
+              icon: const Icon(Icons.thumb_up_alt_outlined),
+              label: const Text('Like'),
+            ),
+            TextButton.icon(
+              key: const ValueKey('player-thumb-down'),
+              onPressed: () => _thumb(context, ref, item, 'down'),
+              icon: const Icon(Icons.thumb_down_alt_outlined),
+              label: const Text('Not for me'),
             ),
             TextButton.icon(
               onPressed: () => addToQueue(context, ref, item),
@@ -337,4 +353,9 @@ class PlayerScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+Future<void> _thumb(BuildContext context, WidgetRef ref, PlayItem item, String verdict) async {
+  ref.read(playerProvider.notifier).markJudged(item.videoId);
+  await giveFeedback(context, ref, item, verdict: verdict, surface: 'player');
 }

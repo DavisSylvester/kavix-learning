@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:kavix_learning/core/api/api_client.dart';
 import 'package:kavix_learning/core/api/api_service.dart';
+import 'package:kavix_learning/features/feedback/widgets/feedback_sheet.dart';
 import 'package:kavix_learning/features/player/models/play_item.dart';
 import 'package:kavix_learning/features/player/providers/player_provider.dart';
 import 'package:kavix_learning/features/queue/providers/queue_provider.dart';
-import 'package:kavix_learning/features/videos/models/video.dart';
 import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
 import 'package:kavix_learning/shared/widgets/common.dart';
 
@@ -16,31 +16,6 @@ Future<void> openInYouTube(BuildContext context, PlayItem item) async {
     mode: LaunchMode.externalApplication,
   );
   if (!ok && context.mounted) showMessage(context, 'Could not open YouTube.');
-}
-
-Future<void> rateVideo(BuildContext context, WidgetRef ref, PlayItem item) async {
-  final rating = await showDialog<int>(
-    context: context,
-    builder: (ctx) => SimpleDialog(
-      title: const Text('Rate this video'),
-      children: [
-        for (var i = 1; i <= 5; i++)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, i),
-            child: Row(children: [StarRating(value: i), const SizedBox(width: 8), Text('$i')]),
-          ),
-      ],
-    ),
-  );
-  if (rating == null || !context.mounted) return;
-  final ok = await runGuarded(
-    context,
-    () => ref.read(apiServiceProvider).rateVideo(item.videoId, rating),
-    success: 'Rated $rating/5',
-  );
-  if (ok) {
-    ref.read(videosProvider.notifier).patchLocal(item.videoId, (v) => v.copyWith(rating: rating));
-  }
 }
 
 Future<void> addToQueue(BuildContext context, WidgetRef ref, PlayItem item) async {
@@ -110,23 +85,7 @@ Future<void> recategorize(BuildContext context, WidgetRef ref, PlayItem item) as
   if (ok) {
     ref.read(videosProvider.notifier).patchLocal(
           item.videoId,
-          (v) => Video(
-            videoId: v.videoId,
-            title: v.title,
-            description: v.description,
-            channelId: v.channelId,
-            channelTitle: v.channelTitle,
-            publishedAt: v.publishedAt,
-            url: v.url,
-            thumbnailUrl: v.thumbnailUrl,
-            firstSeenAt: v.firstSeenAt,
-            isShort: v.isShort,
-            defaultLanguage: v.defaultLanguage,
-            source: v.source,
-            parentCategory: result.$1,
-            subCategory: result.$2,
-            rating: v.rating,
-          ),
+          (v) => v.copyWith(parentCategory: result.$1, subCategory: result.$2),
         );
   }
 }
@@ -280,7 +239,10 @@ Future<void> showVideoActions(
               const Divider(height: 1),
               if (!fromPlayer)
                 tile(Icons.play_arrow, 'Play', () async => ref.read(playerProvider.notifier).play(item)),
-              tile(Icons.star_outline, 'Rate', () => rateVideo(context, ref, item)),
+              tile(Icons.thumb_up_alt_outlined, 'More like this…',
+                  () async => giveFeedback(context, ref, item, verdict: 'up', surface: fromPlayer ? 'player' : 'mobile')),
+              tile(Icons.thumb_down_alt_outlined, 'Not for me…',
+                  () async => giveFeedback(context, ref, item, verdict: 'down', surface: fromPlayer ? 'player' : 'mobile')),
               tile(Icons.queue, 'Add to queue', () => addToQueue(context, ref, item)),
               tile(Icons.category_outlined, 'Recategorize', () => recategorize(context, ref, item)),
               tile(

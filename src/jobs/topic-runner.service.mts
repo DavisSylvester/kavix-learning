@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Topic } from '../types/index.mjs';
-import type { IFoundVideo, IRankingHints, ITopicRunnerDeps } from '../interfaces/index.mjs';
+import type { IFoundVideo, IRankingHints, ITasteVideo, ITopicRunnerDeps } from '../interfaces/index.mjs';
 import { scoreByRules } from '../ranking/rules.mjs';
+import { isHidden, tasteAdjustment } from '../feedback/taste.mjs';
 import { logger } from '../config/logger.mjs';
 import { saveDigestReport } from '../digest/report-writer.mjs';
 
@@ -97,7 +98,9 @@ export class TopicRunnerService {
 
       const channelPrefs = await this.deps.preferences.scoreMap('channel', topic.id);
       const keywordPrefs = await this.deps.preferences.scoreMap('keyword', topic.id);
+      const taste = await this.deps.taste.load(this.deps.ownerSub || null, topic.id);
       const shortlist = found
+        .filter((v) => !isHidden(tasteVideo(v), taste))
         .map((v) => ({
           video: v,
           ruleScore: scoreByRules({
@@ -107,7 +110,7 @@ export class TopicRunnerService {
             queryText: v.queryText,
             channelPreference: channelPrefs.get(v.channelId ?? '') ?? 0,
             keywordPreference: bestKeywordScore(v, keywordPrefs),
-          }),
+          }) + tasteAdjustment(tasteVideo(v), taste),
         }))
         .sort((a, b) => b.ruleScore - a.ruleScore)
         .slice(0, RULE_SHORTLIST);
@@ -209,4 +212,8 @@ function bestKeywordScore(v: IFoundVideo, prefs: Map<string, number>): number {
     if (text.includes(keyword.toLowerCase()) && Math.abs(score) > Math.abs(best)) best = score;
   }
   return best;
+}
+
+function tasteVideo(v: IFoundVideo): ITasteVideo {
+  return { videoId: v.videoId, title: v.title, channelId: v.channelId, isShort: v.isShort, durationSeconds: v.durationSeconds ?? null };
 }
