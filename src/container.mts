@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { Resend } from 'resend';
 import type { AppEnv } from './config/env.mjs';
-import type { IDigestNotifier, IGoogleOAuth, IJobDispatcher, ITokenVerifier, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
+import type { IDigestNotifier, IGoogleOAuth, IJobDispatcher, ITokenVerifier, ITopicTuner, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
 import { MongoDatabase } from './repository/mongo.mjs';
 import { TopicsRepository } from './repository/topics.repository.mjs';
 import { VideosRepository } from './repository/videos.repository.mjs';
@@ -18,6 +18,10 @@ import { OAuthTokensRepository } from './repository/oauth-tokens.repository.mjs'
 import { FeedbackRepository } from './repository/feedback.repository.mjs';
 import { TasteRepository } from './repository/taste.repository.mjs';
 import { FeedbackService } from './services/feedback.service.mjs';
+import { TopicProfilesRepository } from './repository/topic-profiles.repository.mjs';
+import { ClaudeTopicTuner } from './tuning/claude-topic-tuner.mjs';
+import { TuningService } from './tuning/tuning.service.mjs';
+import { TuningPanelService } from './services/tuning-panel.service.mjs';
 import { LocalAiRanker } from './ranking/local-ai.ranker.mjs';
 import { ClaudeRanker } from './ranking/claude.ranker.mjs';
 import { RankingService } from './ranking/ranking.service.mjs';
@@ -59,6 +63,7 @@ export type Repositories = {
   oauthTokens: OAuthTokensRepository;
   feedback: FeedbackRepository;
   taste: TasteRepository;
+  topicProfiles: TopicProfilesRepository;
 };
 
 export type Container = {
@@ -79,6 +84,8 @@ export type Container = {
   runs: RunsService;
   ratings: RatingsService;
   feedback: FeedbackService;
+  tuning: TuningService;
+  tuningPanel: TuningPanelService;
   stats: StatsService;
   queue: QueueService;
   blocks: BlocksService;
@@ -98,6 +105,9 @@ export type ContainerOverrides = {
   googleOAuth?: IGoogleOAuth;
   reportsDir?: string;
   dispatcher?: IJobDispatcher;
+  /** Null = tuning off. */
+  tuner?: ITopicTuner | null;
+  sleep?: (ms: number) => Promise<void>;
 };
 
 /** Composition root: the one place that constructs things. Everything else receives its dependencies. */
@@ -115,6 +125,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     oauthTokens: new OAuthTokensRepository(mongo),
     feedback: new FeedbackRepository(mongo),
     taste: new TasteRepository(mongo),
+    topicProfiles: new TopicProfilesRepository(mongo),
   };
 
   const verifier = overrides.verifier ?? JwksTokenVerifier.forAuth0(env.AUTH0_DOMAIN, env.AUTH0_AUDIENCE);
@@ -149,6 +160,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     runs: repos.runs,
     preferences: repos.preferences,
     taste: repos.taste,
+    profiles: repos.topicProfiles,
     ownerSub: env.OWNER_SUB,
     search: overrides.search ?? new YouTubeSearchClient(env.YOUTUBE_API_KEY),
     ranking,
@@ -174,7 +186,25 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     dispatcher,
   });
   const runsService = new RunsService(repos.runs, repos.videos);
-  const worker = new JobWorker(runner, subscriptionRunner, async (): Promise<void> => runDailyDigest({ repos, runner, subscriptionRunner }));
+  const tuner: ITopicTuner | null = overrides.tuner !== undefined
+    ? overrides.tuner
+    : env.RANKER_FALLBACK === 'none' ? null : new ClaudeTopicTuner(new Anthropic(), env.CLAUDE_MODEL);
+  const tuning = new TuningService({
+    profiles: repos.topicProfiles,
+    feedback: repos.feedback,
+    videos: repos.videos,
+    topics: repos.topics,
+    tuner,
+    dispatcher,
+    debounceMs: env.TUNE_DEBOUNCE_MS,
+    ...(overrides.sleep ? { sleep: overrides.sleep } : {}),
+  });
+  const feedback = new FeedbackService(repos.feedback, repos.taste, repos.videos, repos.preferences, repos.runs);
+  feedback.onFeedback(async (f): Promise<Record<string, unknown>> => {
+    if (f.topicId) await tuning.schedule(f.userId, f.topicId, f.verdict === 'down');
+    return {};
+  });
+  const worker = new JobWorker(runner, subscriptionRunner, async (): Promise<void> => runDailyDigest({ repos, runner, subscriptionRunner }), tuning);
 
   return {
     env,
@@ -189,11 +219,13 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     subscriptionRunner,
     dispatcher,
     worker,
-    topics: new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner),
+    topics: new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner, repos.topicProfiles),
     videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides, repos.feedback, repos.taste),
     runs: runsService,
     ratings: new RatingsService(repos.ratings, repos.videos),
-    feedback: new FeedbackService(repos.feedback, repos.taste, repos.videos, repos.preferences, repos.runs),
+    feedback,
+    tuning,
+    tuningPanel: new TuningPanelService(repos.topics, repos.topicProfiles, tuning),
     stats: new StatsService(repos.videos, repos.topics, repos.ratings, repos.runs),
     queue: new QueueService(repos.queue, repos.videos),
     blocks: new BlocksService(repos.blocks),

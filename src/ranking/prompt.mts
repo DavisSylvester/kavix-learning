@@ -41,6 +41,9 @@ export function buildRankingUserPrompt(inputs: IRankInput[], hints: IRankingHint
   if (channelHints.length > 0) {
     hintLines.push(`The user files these channels under: ${channelHints.slice(0, 60).map(([c, cat]) => `${c} -> ${cat}`).join('; ')}`);
   }
+  if (hints.taste && (hints.taste.wants.length > 0 || hints.taste.avoids.length > 0)) {
+    hintLines.push(`This user's taste for this search. Score with it in mind.\nWants: ${hints.taste.wants.join('; ') || 'n/a'}\nAvoids: ${hints.taste.avoids.join('; ') || 'n/a'}`);
+  }
   return `${hintLines.join('\n')}${hintLines.length > 0 ? '\n\n' : ''}Videos:\n${JSON.stringify(videos)}`;
 }
 

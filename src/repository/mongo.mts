@@ -127,6 +127,21 @@ export type TasteRuleDoc = {
   sourceVideoId: string | null;
   updatedAt: Date;
 };
+/** One user's taste profile for one topic, plus the tuning bookkeeping (debounce, tune prompt). `_id` = `userId|topicId`. */
+export type TopicProfileDoc = {
+  _id: string;
+  userId: string;
+  topicId: string;
+  wants: string[];
+  avoids: string[];
+  version: number;
+  updatedAt: Date | null;
+  /** Bumped by each verdict; a scheduled tune runs only if it is still the latest. */
+  generation: number;
+  dueAt: Date | null;
+  dislikesSinceReview: number;
+  lastReviewAt: Date | null;
+};
 export type OAuthTokenDoc = { _id: string; refreshToken: string; scope: string; updatedAt: Date };
 
 export type Collections = {
@@ -142,6 +157,7 @@ export type Collections = {
   oauthTokens: Collection<OAuthTokenDoc>;
   feedback: Collection<FeedbackDoc>;
   tasteRules: Collection<TasteRuleDoc>;
+  topicProfiles: Collection<TopicProfileDoc>;
 };
 
 /** Owns the Mongo connection. Created once in the composition root and shared through DI. */
@@ -180,6 +196,7 @@ export class MongoDatabase {
       oauthTokens: db.collection<OAuthTokenDoc>('oauthTokens'),
       feedback: db.collection<FeedbackDoc>('feedback'),
       tasteRules: db.collection<TasteRuleDoc>('taste_rules'),
+      topicProfiles: db.collection<TopicProfileDoc>('topic_profiles'),
     };
   }
 
@@ -223,6 +240,7 @@ export class MongoDatabase {
       c.feedback.createIndex({ userId: 1, topicId: 1, createdAt: -1 }),
       c.feedback.createIndex({ topicId: 1, createdAt: -1 }),
       c.tasteRules.createIndex({ userId: 1, scope: 1, kind: 1, key: 1 }, { unique: true }),
+      c.topicProfiles.createIndex({ topicId: 1 }),
     ]);
   }
 }

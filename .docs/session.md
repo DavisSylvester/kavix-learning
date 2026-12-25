@@ -133,3 +133,10 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   early-exit prompt (<30% watched), `bun run migrate:ratings` to convert stars.
 - Failure worth knowing: a Python slice that deleted "to the next top-level class" in `mobile/lib/shared/widgets/common.dart`
   also removed `confirmDialog`; restored from git and deleted by line range instead.
+- Phase 1 merged as PR #28. Phase 2 (`feature/search-feedback-p2`): `ClaudeTopicTuner` (structured output, effort
+  medium, cached system prompt, server-side fallback) returns wants/avoids, a refined query and query suggestions in
+  one call; `TuningService` debounces per user+topic with a `generation` counter in `topic_profiles` and a `tune` worker
+  job that sleeps until due (Lambda worker timeout is 15 min, the debounce is 2). The owner's profile goes into the
+  ranker's user prompt (system prompt stays byte-stable for caching). `GET /v1/topics/:id/tuning`, `POST .../tuning/run`.
+  Tuning is off when `RANKER_FALLBACK=none` (no Claude).
+

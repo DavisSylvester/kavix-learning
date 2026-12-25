@@ -24,3 +24,6 @@ export type { ILambdaInvoker } from './i-lambda-invoker.mjs';
 export type { ITaste } from './i-taste.mjs';
 export type { ITasteVideo } from './i-taste-video.mjs';
 export type { IReasonInfo } from './i-reason-info.mjs';
+export type { ITunerInput } from './i-tuner-input.mjs';
+export type { ITopicTuner } from './i-topic-tuner.mjs';
+export type { ITuningDeps } from './i-tuning-deps.mjs';

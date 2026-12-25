@@ -35,6 +35,8 @@ export const EnvSchema = Type.Object({
   RATING_LINK_SECRET: Type.String({ default: '' }),
   /** Auth0 subject of the owner. The shared runs and the digest email follow this user's taste; only they approve query changes. */
   OWNER_SUB: Type.String({ default: '' }),
+  /** Wait this long after a verdict before tuning the topic (more verdicts in the window merge into one tune). */
+  TUNE_DEBOUNCE_MS: Type.Number({ default: 120000 }),
 
   TELEGRAM_BOT_TOKEN: Type.String({ default: '' }),
   TELEGRAM_CHAT_ID: Type.String({ default: '' }),
