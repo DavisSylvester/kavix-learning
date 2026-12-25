@@ -59,7 +59,7 @@ class BetterPicksSection extends ConsumerWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.auto_awesome, size: 18, color: kPrimaryRed),
+                const Icon(Icons.auto_awesome, size: 18, color: kBrandViolet),
                 const SizedBox(width: 6),
                 const Expanded(child: Text('AI for this topic', style: TextStyle(fontWeight: FontWeight.w600))),
                 IconButton(
@@ -88,7 +88,7 @@ class BetterPicksSection extends ConsumerWidget {
                       key: const ValueKey('tune-prompt'),
                       margin: const EdgeInsets.only(right: 8, bottom: 6),
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: kPrimaryRed.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(color: kBrandViolet.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
                       child: Row(children: [
                         const Expanded(child: Text("You've passed on a few videos here. Tune this topic?", style: TextStyle(fontSize: 12))),
                         TextButton(onPressed: () => reviewAndTune(context, ref, topicId), child: const Text('Tune it')),

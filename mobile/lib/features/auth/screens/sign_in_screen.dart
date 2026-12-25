@@ -32,7 +32,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.play_circle_fill, size: 72, color: kPrimaryRed),
+                const Icon(Icons.play_circle_fill, size: 72, color: kBrandViolet),
                 const SizedBox(height: 16),
                 Text('Kavix Learning', style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),

@@ -72,7 +72,15 @@ export async function resetToSignedOut(device: AndroidDevice): Promise<void> {
   device.shell(`am force-stop ${APP_PACKAGE}`);
   device.shell(`pm clear ${APP_PACKAGE}`);
   device.shell(`am start -a android.intent.action.VIEW -d https://${AUTH0_DOMAIN}/v2/logout com.android.chrome`);
-  await sleep(4000);
+  // Wait for Auth0's "OK"; a fresh Chrome may first show a prompt (notifications), which is declined.
+  const deadline: number = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const nodes: UiNode[] = device.dump();
+    const decline: UiNode | undefined = nodes.find((n) => n.packageName === 'com.android.chrome' && /^(No thanks|No, thanks)$/i.test(n.text || n.desc));
+    if (decline) device.tap(decline);
+    if (nodes.some((n) => n.packageName === 'com.android.chrome' && (n.text === 'OK' || n.desc === 'OK'))) break;
+    await sleep(800);
+  }
   device.shell('am force-stop com.android.chrome');
 }
 
@@ -84,19 +92,36 @@ export async function launchApp(device: AndroidDevice): Promise<UiNode> {
 /** The bottom navigation only exists once signed in. */
 const isVideosTab: NodeMatcher = (n: UiNode): boolean => n.packageName === APP_PACKAGE && /^Videos\nTab 2 of/.test(n.desc);
 
-/** A full-length video tile (its label is title, channel and date, plus a "Short" line for Shorts). */
-const isVideoTile: NodeMatcher = (n: UiNode): boolean =>
-  n.packageName === APP_PACKAGE &&
-  n.className === 'android.widget.ImageView' &&
-  /\n/.test(n.desc) &&
-  !n.desc.split('\n').includes('Short') &&
-  n.bounds.y2 - n.bounds.y1 > 200;
+/**
+ * A full-length video card: one labelled node whose label is the title, then "channel - date", then
+ * "Short" / "Sub" lines when they apply. The date line tells it apart from topic cards and the player.
+ */
+const isAnyVideoCard: NodeMatcher = (n: UiNode): boolean => {
+  if (n.packageName !== APP_PACKAGE) return false;
+  const lines: string[] = n.desc.split('\n');
+  return lines.length >= 2 && /\b[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(lines[1] ?? '') && n.bounds.y2 - n.bounds.y1 > 200;
+};
+
+const isVideoTile: NodeMatcher = (n: UiNode): boolean => isAnyVideoCard(n) && !n.desc.split('\n').includes('Short');
 
 /** Signs in through Auth0 Universal Login in the Chrome custom tab and waits for the video list. */
 export async function signIn(device: AndroidDevice, stage: Stage, creds: MobileCredentials, signInButton: UiNode): Promise<void> {
   await stage.tap(signInButton, 'Tap Sign in: the app opens Auth0 in a secure browser tab');
 
-  const username: UiNode = await device.waitFor(byResourceId('username'), 'the Auth0 email field', 45_000);
+  // Normally the login form; if Chrome still holds an Auth0 session it goes straight to consent.
+  const first = await device.waitForAny(
+    {
+      form: byResourceId('username'),
+      consent: (n: UiNode): boolean => byLabel(/^accept$/i)(n) && n.className === 'android.widget.Button',
+    },
+    45_000,
+  );
+  if (first.key === 'consent') {
+    await stage.tap(first.node, 'Already signed in to Auth0: accept the consent screen');
+    await device.waitFor(isVideosTab, 'the signed-in app', 60_000);
+    return;
+  }
+  const username: UiNode = first.node;
   await stage.type(username, creds.email, 'Type the test account email');
 
   const passwordNode: UiNode | undefined = device.find(byResourceId('password'));
@@ -126,18 +151,25 @@ export async function signIn(device: AndroidDevice, stage: Stage, creds: MobileC
   throw new Error('Timed out waiting for the video list after sign-in');
 }
 
+/** The card's own feedback buttons are on screen (bounds are clipped to the screen, so a card cut off at the bottom has none). */
+function hasVisibleCapsule(nodes: UiNode[], tile: UiNode): boolean {
+  return nodes.some((n) => /^More like this/.test(n.desc) && n.bounds.y1 >= tile.bounds.y1 && n.bounds.y2 <= tile.bounds.y2);
+}
+
 function isRatedIn(nodes: UiNode[], tile: UiNode): boolean {
   return nodes.some((n) => /\(tap to undo\)$/.test(n.desc) && n.bounds.y1 >= tile.bounds.y1 && n.bounds.y2 <= tile.bounds.y2);
 }
 
 /** Full-length videos this account has not rated yet, top to bottom, scrolling down if needed. */
 async function findUnratedTile(device: AndroidDevice, skip: Set<string>): Promise<UiNode> {
-  await device.waitFor(isVideoTile, 'a full-length video in the list', 30_000);
+  await device.waitFor(isAnyVideoCard, 'a video in the list', 30_000);
   const { width, height } = device.screenSize();
-  for (let page = 0; page < 10; page++) {
+  for (let page = 0; page < 14; page++) {
     const nodes: UiNode[] = device.dump();
+    // Full-length first; after six screens without one, an unrated Short will do.
+    const match: NodeMatcher = page < 6 ? isVideoTile : isAnyVideoCard;
     const tile: UiNode | undefined = nodes.find(
-      (n) => isVideoTile(n) && n.bounds.y2 < height * 0.85 && !isRatedIn(nodes, n) && !skip.has(n.desc.split('\n')[0] ?? ''),
+      (n) => match(n) && n.bounds.y2 < height * 0.9 && hasVisibleCapsule(nodes, n) && !isRatedIn(nodes, n) && !skip.has(n.desc.split('\n')[0] ?? ''),
     );
     if (tile) return tile;
     console.error(`[android] page ${page}: ${nodes.length} nodes, ${nodes.filter(isVideoTile).length} full-length tiles, none unrated`);
@@ -181,7 +213,7 @@ export async function playFirstVideo(device: AndroidDevice, stage: Stage): Promi
     tried.add(title);
     console.error(`[android] attempt ${attempt + 1}: opening "${title}"`);
     await stage.tap(tile, `Open "${title}"`);
-    await device.waitFor(byLabel('Like'), 'the player', 30_000);
+    await device.waitFor(byLabel(/^Like( \(tap to undo\))?$/), 'the player', 30_000);
 
     // YouTube may wait for a tap before it starts (autoplay blocked); the app's button still reads
     // "Pause" then, because it counts buffering as playing. Press play whenever the clock is stuck.
@@ -241,7 +273,9 @@ export async function rateVideo(device: AndroidDevice, stage: Stage, title: stri
   while (Date.now() < deadline) {
     const nodes: UiNode[] = device.dump();
     if (nodes.some(byLabel(/Thanks, more like this/))) return reason;
-    const tile: UiNode | undefined = nodes.find((n) => isVideoTile(n) && n.desc.split('\n')[0] === title);
+    // The player's capsule shows the saved verdict.
+    if (nodes.some((n) => n.packageName === APP_PACKAGE && n.desc === 'Like (tap to undo)')) return reason;
+    const tile: UiNode | undefined = nodes.find((n) => isAnyVideoCard(n) && n.desc.split('\n')[0] === title);
     if (tile && isRatedIn(nodes, tile)) return reason;
     await sleep(500);
   }
@@ -256,11 +290,11 @@ export async function verifyRatingPersisted(device: AndroidDevice, title: string
   device.shell(`am force-stop ${APP_PACKAGE}`);
   device.shell(`monkey -p ${APP_PACKAGE} -c android.intent.category.LAUNCHER 1`);
   device.tap(await device.waitFor(isVideosTab, 'the Videos tab after restart', 45_000));
-  await device.waitFor(isVideoTile, 'the video list after restart', 45_000);
+  await device.waitFor(isAnyVideoCard, 'the video list after restart', 45_000);
   const { width, height } = device.screenSize();
   for (let page = 0; page < 12; page++) {
     const nodes: UiNode[] = device.dump();
-    const tile: UiNode | undefined = nodes.find((n) => isVideoTile(n) && n.desc.split('\n')[0] === title);
+    const tile: UiNode | undefined = nodes.find((n) => isAnyVideoCard(n) && n.desc.split('\n')[0] === title);
     if (tile) {
       if (isRatedIn(nodes, tile)) return;
       throw new Error(`"${title}" is listed after restart but its thumbs-up is not set`);
@@ -287,7 +321,7 @@ export async function markFirstNoMatch(device: AndroidDevice, stage: Stage): Pro
   while (Date.now() < deadline) {
     const nodes: UiNode[] = device.dump();
     if (nodes.some(byLabel(/doesn't match\. The AI will steer away/))) return title;
-    if (!nodes.some((n) => isVideoTile(n) && n.desc.split('\n')[0] === title)) return title;
+    if (!nodes.some((n) => isAnyVideoCard(n) && n.desc.split('\n')[0] === title)) return title;
     await sleep(500);
   }
   throw new Error(`"${title}" is still listed after "Doesn't match criteria"`);

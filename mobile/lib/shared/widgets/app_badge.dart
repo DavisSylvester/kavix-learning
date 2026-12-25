@@ -21,85 +21,66 @@ Color badgeColorFor(String label) {
   return kBadgePalette[hash % kBadgePalette.length];
 }
 
-/// A small label drawn like a raised button: a coloured gradient body, a darker rim, a glossy
-/// highlight on the top half and a soft shadow in the badge's own colour.
+/// A glass chip. On a card: a tinted translucent fill, a light rim and a colour dot or icon, with
+/// ink-coloured text (passes AA). On media ([onMedia]): dark glass with white text, for overlays on a
+/// thumbnail. Design: docs/design/mobile-glass-review.md.
 class AppBadge extends StatelessWidget {
   final String label;
   final Color color;
   final IconData? icon;
+  final bool onMedia;
 
-  const AppBadge(this.label, {super.key, required this.color, this.icon});
+  const AppBadge(this.label, {super.key, required this.color, this.icon, this.onMedia = false});
 
   @override
   Widget build(BuildContext context) {
     final hsl = HSLColor.fromColor(color);
-    final top = hsl.withLightness((hsl.lightness + 0.12).clamp(0.0, 1.0)).toColor();
-    final bottom = hsl.withLightness((hsl.lightness - 0.08).clamp(0.0, 1.0)).toColor();
-    final rim = hsl.withLightness((hsl.lightness - 0.2).clamp(0.0, 1.0)).toColor();
+    // Text in a deep shade of the chip colour: readable on the light tint, still clearly "that colour".
+    final deep = hsl.withLightness((hsl.lightness * 0.55).clamp(0.0, 1.0)).toColor();
+    final fg = onMedia ? Colors.white : deep;
     final radius = BorderRadius.circular(999);
 
-    return DecoratedBox(
-      // Layer 1: the drop shadow, tinted with the badge colour, plus a tight contact shadow.
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 9),
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 6, offset: const Offset(0, 3)),
-          BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 1, offset: const Offset(0, 1)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: DecoratedBox(
-          // Layer 2: the body, a top-to-bottom gradient inside a darker rim.
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]),
-            border: Border.all(color: rim, width: 1),
-          ),
-          child: Stack(
-            children: [
-              // Layer 3: the gloss, a white sheen over the top half.
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 9,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.white.withValues(alpha: 0.45), Colors.white.withValues(alpha: 0.0)],
-                    ),
-                  ),
-                ),
+        gradient: onMedia
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.black.withValues(alpha: 0.38), Colors.black.withValues(alpha: 0.55)],
+              )
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [color.withValues(alpha: 0.10), color.withValues(alpha: 0.20)],
               ),
-              // Layer 4: the label, white with a slight drop so it reads as embossed.
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 11, color: Colors.white),
-                      const SizedBox(width: 3),
-                    ],
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                        color: Colors.white,
-                        shadows: [Shadow(color: rim.withValues(alpha: 0.8), offset: const Offset(0, 1), blurRadius: 1)],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        border: Border.all(
+          color: onMedia ? Colors.white.withValues(alpha: 0.28) : Colors.white.withValues(alpha: 0.85),
+          width: 1,
         ),
+        boxShadow: onMedia
+            ? null
+            : [BoxShadow(color: color.withValues(alpha: 0.14), blurRadius: 6, offset: const Offset(0, 2))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null)
+            Icon(icon, size: 13, color: onMedia ? Colors.white : color)
+          else
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+            ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w600, letterSpacing: 0.1, color: fg),
+          ),
+        ],
       ),
     );
   }

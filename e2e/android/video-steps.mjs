@@ -61,7 +61,10 @@ export const scenes = [
       played = await playFirstVideo(device, stage);
       const player = await device.waitFor(byLabel('Youtube Player'), 'the video player');
       await stage.show(player, 'Playing in the app');
-      const clock = await device.waitFor((n) => /^\d+:\d\d \/ \d+:\d\d$/.test(n.desc), 'the play clock');
+      const clock = await device.waitFor(
+        (n) => n.desc.split('\n').some((line) => /^\d+:\d\d \/ \d+:\d\d$/.test(line.trim())),
+        'the play clock',
+      );
       await stage.show(clock, `Really playing: the clock has passed ${playerSeconds(device.dump())} seconds`);
     }),
   },
@@ -72,7 +75,7 @@ export const scenes = [
       await ensureMirror(page);
       await rateVideo(device, stage, played.title);
       const thanks = device.find(byLabel(/Thanks, more like this/));
-      const like = thanks ?? (await device.waitFor(byLabel('Like'), 'the Like button'));
+      const like = thanks ?? (await device.waitFor(byLabel(/^Like \(tap to undo\)$/), 'the saved Like'));
       await stage.show(like, 'Saved: the app thanks you, and the rating is stored on the server');
     }),
   },

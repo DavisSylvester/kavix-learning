@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kavix_learning/shared/widgets/glass.dart';
 import 'package:kavix_learning/core/auth/auth_provider.dart';
 import 'package:kavix_learning/features/auth/screens/sign_in_screen.dart';
 import 'package:kavix_learning/features/digest/screens/digest_screen.dart';
@@ -121,40 +122,43 @@ class AppShell extends ConsumerWidget {
               children: [
                 // Reserves the space the docked mini player is drawn into.
                 if (active && !expanded) const SizedBox(height: kMiniPlayerHeight),
-                NavigationBar(
-                  height: kNavBarHeight,
-                  selectedIndex: shell.currentIndex,
-                  onDestinationSelected: (index) => shell.goBranch(
-                    index,
-                    initialLocation: index == shell.currentIndex,
+                GlassBar(
+                  topRim: true,
+                  child: NavigationBar(
+                    height: kNavBarHeight,
+                    selectedIndex: shell.currentIndex,
+                    onDestinationSelected: (index) => shell.goBranch(
+                      index,
+                      initialLocation: index == shell.currentIndex,
+                    ),
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.search_outlined),
+                        selectedIcon: Icon(Icons.search),
+                        label: 'Topics',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.video_library_outlined),
+                        selectedIcon: Icon(Icons.video_library),
+                        label: 'Videos',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.queue_music_outlined),
+                        selectedIcon: Icon(Icons.queue_music),
+                        label: 'Queue',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.article_outlined),
+                        selectedIcon: Icon(Icons.article),
+                        label: 'Digest',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.more_horiz),
+                        selectedIcon: Icon(Icons.more_horiz),
+                        label: 'More',
+                      ),
+                    ],
                   ),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.search_outlined),
-                      selectedIcon: Icon(Icons.search),
-                      label: 'Topics',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.video_library_outlined),
-                      selectedIcon: Icon(Icons.video_library),
-                      label: 'Videos',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.queue_music_outlined),
-                      selectedIcon: Icon(Icons.queue_music),
-                      label: 'Queue',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.article_outlined),
-                      selectedIcon: Icon(Icons.article),
-                      label: 'Digest',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.more_horiz),
-                      selectedIcon: Icon(Icons.more_horiz),
-                      label: 'More',
-                    ),
-                  ],
                 ),
               ],
             ),
