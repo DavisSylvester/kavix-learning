@@ -16,7 +16,8 @@
 - [ ] Weekly / daily emails are off in the cloud — `EMAIL_FROM` / `EMAIL_TO` are empty in the CDK env; set them (with a Resend-verified sender) to send any email
 - [X] Push notifications — Firebase project `kavix-learning`, Android app registered, `fcm-sender` key in the secret, Lambdas restarted; test message delivered to the emulator 2026-12-25 12:17 CST
 - [ ] Play Data safety: declare "Device or other IDs" (the FCM token) — owner's declaration, before the next Play upload
-- [ ] Ship a Play build with push: `flutter build appbundle --release --dart-define-from-file=env/firebase.json` (env file is git-ignored; see mobile/README.md)
+- [ ] Publish 1.0.2 (3) after 1.0.1 (2) clears review (owner's choice 2026-12-25) — AAB built 12:29 CST at `mobile/build/app/outputs/bundle/release/app-release.aab` (55 MB, push on, minSdk 36). Owner uploads it to a new Production release, declares "Device or other IDs" in Data safety, then send for review
+- [ ] 1.0.1 (2) in Production review since 2026-12-25 (full rollout, 177 countries); app still in the Davaco account while the transfer to the personal account completes
 - [X] Play: minSdk 36 (Android 16+) — approved by the owner 2026-12-25
 
 
