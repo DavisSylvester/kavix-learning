@@ -162,3 +162,11 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   register after sign-in, unregister on sign-out, tap opens the topic). Push stays off until the owner creates the
   Firebase project.
 
+
+## 2026-12-25 (CST): go-live, Android e2e + video, Doesn't match, badges, minSdk 36
+
+- Set `OWNER_SUB` in the cloud secret (topics have no owner field; the owner's Google sub from the Auth0 vault), deployed with CDK, ran `migrate:ratings` on Atlas (2 converted). No test weekly email: the cloud has `EMAIL_FROM`/`EMAIL_TO` empty, so no email is sent at all.
+- Built an Android e2e (adb + UiAutomator, `e2e/android/`) run by Playwright Test, and a playwright-video recording through a screen mirror (screenrecord -> ffmpeg MJPEG + screencap fallback; hotspots over the mirrored screen take Playwright's clicks).
+- Failures on the way: Auth0 Continue under the keyboard (hide keyboard first); snackbar too short to catch (use the tile's thumbs); already-rated videos proved nothing (pick unrated); "Pause" showed while YouTube was stuck at 0:00 (added a visible play clock to the player and wait for it to pass 5 s); ffmpeg `-fflags nobuffer -probesize 32` decoded nothing; a failed first take left its mirror running for an hour and starved the shared emulator (now closed on failure); the shared emulator-5554 is used by other sessions, and a Pixel_10 start went offline (two adb versions) — ran on own Pixel_API_36 at port 5570.
+- Owner asked mid-run for: layered button-like badges (done, mobile), a "Doesn't match criteria" button that teaches the AI (done: reason `no_match`, hides, immediate tune, tuner prompt explains it), and minSdk 36 (done).
+- Later the same day: owner disliked the badges/buttons; a three-person design panel ran 6 rounds against Liquid Glass / Material 3 Expressive and approved a glass redesign (media cards, feedback capsule, glass chips, brand violet accent, frosted nav, glass player). `dart format` must not be run on whole files here (it rewraps to 80 cols); revert and re-apply edits if it happens. Final video recorded on the new design; PR #34 open with CI green.

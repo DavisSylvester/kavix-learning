@@ -88,7 +88,8 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
   surface?: 'web'|'mobile'|'player'|'email'; watchedSeconds?: number | null; channelScope?: 'topic'|'global' }`
   → **201** `{ feedback: Feedback; hidden: boolean }` | 404. One verdict per user per video (a new one replaces it).
   Chips that don't match the verdict are dropped. Without `topicId`, the topic whose run found the video is used.
-  `not_channel` and `already_seen` hide at once (`hidden: true`); the other chips adjust the caller's taste weights.
+  `not_channel`, `already_seen` and `no_match` ("Doesn't match criteria") hide at once (`hidden: true`); the other chips
+  adjust the caller's taste weights. `no_match` also runs the topic tune immediately instead of after `TUNE_DEBOUNCE_MS`.
 - `DELETE /feedback/:videoId` → `{ success: true }` | 404 — takes the verdict back and un-hides.
 - `GET /digest/latest` follows the caller's hides and taste order.
 

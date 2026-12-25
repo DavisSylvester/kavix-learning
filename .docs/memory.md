@@ -128,3 +128,11 @@ Durable facts and decisions. Dates are absolute; times are US Central.
   keep the token API (with `// ignore: deprecated_member_use`). Sign-out unregisters the phone before Auth0 logout.
 - FCM: delete a device only on an explicit `UNREGISTERED` errorCode; a bare 404/INVALID_ARGUMENT can be a config error.
 
+
+## 2026-12-25 additions
+
+- `no_match` ("Doesn't match criteria") is the strongest dislike: hard-hides the video (`seen`), channel -0.25 in the topic, and schedules the tune with no debounce (`TuningService.schedule(..., urgent)`). The tuner prompt tells Claude to name the mismatch in avoids and prefer add_exclusion/replace.
+- The mobile player shows `m:ss / m:ss` (`player-position`); `playing` in PlayerUiState includes buffering, so only the clock proves playback.
+- Android minSdk is 36 by the owner's choice (2026-12-25); Play will only offer the app to Android 16+.
+- Cloud emails are off: CDK sets `EMAIL_FROM`/`EMAIL_TO` to ''. The weekly summary and digest emails need both (and a Resend-verified sender).
+- Emulators on this PC are shared with other sessions (5554 Pixel_9_API_36, 5580 CT_Messages_Test). Use an own AVD/port for long runs; see docs/android-e2e.md.

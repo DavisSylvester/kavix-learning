@@ -61,7 +61,7 @@ class DigestScreen extends ConsumerWidget {
                               child: Text(s.category,
                                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
-                                        color: kPrimaryRed,
+                                        color: kBrandViolet,
                                       )),
                             ),
                             for (final v in s.videos)

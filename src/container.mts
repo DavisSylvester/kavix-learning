@@ -247,7 +247,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
   const feedback = new FeedbackService(repos.feedback, repos.taste, repos.videos, repos.preferences, repos.runs);
   feedback.onFeedback(async (f): Promise<Record<string, unknown>> => {
     if (!f.topicId) return {};
-    const bumped = await tuning.schedule(f.userId, f.topicId, f.verdict === 'down');
+    const bumped = await tuning.schedule(f.userId, f.topicId, f.verdict === 'down', f.reasons.includes('no_match'));
     return { tunePrompt: f.verdict === 'down' && bumped.dislikesSinceReview >= env.TUNE_PROMPT_AFTER };
   });
   const weekly = new WeeklySummaryService({

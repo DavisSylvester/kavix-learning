@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kavix_learning/shared/widgets/glass.dart';
 import 'package:kavix_learning/core/auth/auth_provider.dart';
 import 'package:kavix_learning/core/push/push_service.dart';
 import 'package:kavix_learning/router.dart';
@@ -29,6 +30,8 @@ class KavixLearningApp extends ConsumerWidget {
       theme: buildAppTheme(),
       routerConfig: ref.watch(routerProvider),
       debugShowCheckedModeBanner: false,
+      builder: (context, child) =>
+          GlassBackdrop(child: child ?? const SizedBox.shrink()),
     );
   }
 }

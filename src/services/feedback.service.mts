@@ -85,6 +85,13 @@ export class FeedbackService {
 
     for (const reason of reasons) {
       switch (reason) {
+        case 'no_match':
+          // Not what this topic is for: hide it for this user and push its channel down in the topic.
+          // The immediate tune (see container) teaches the AI what made it a mismatch.
+          if (channel) await this.taste.adjust(userId, topicScope, 'channel', channel, -0.25);
+          await this.taste.addHard(userId, GLOBAL_SCOPE, 'seen', video.videoId, video.videoId);
+          hidden = true;
+          break;
         case 'off_topic':
           if (channel) await this.taste.adjust(userId, topicScope, 'channel', channel, -0.15);
           break;

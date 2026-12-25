@@ -41,7 +41,7 @@ class StatsScreen extends ConsumerWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(icon, color: kPrimaryRed),
+                          Icon(icon, color: kBrandViolet),
                           const SizedBox(height: 4),
                           Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                           Text(label, style: const TextStyle(color: kMutedGray, fontSize: 12)),

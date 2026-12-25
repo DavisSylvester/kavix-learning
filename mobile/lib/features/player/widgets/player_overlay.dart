@@ -7,6 +7,10 @@ import 'package:kavix_learning/features/feedback/widgets/feedback_sheet.dart';
 import 'package:kavix_learning/features/player/models/play_item.dart';
 import 'package:kavix_learning/features/player/providers/player_provider.dart';
 import 'package:kavix_learning/features/videos/widgets/video_actions.dart';
+import 'package:kavix_learning/features/feedback/widgets/thumbs.dart';
+import 'package:kavix_learning/shared/widgets/glass.dart';
+import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
+import 'package:kavix_learning/features/videos/models/video.dart';
 import 'package:kavix_learning/shared/theme.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
@@ -174,7 +178,7 @@ class _PlayerOverlayState extends ConsumerState<PlayerOverlay> {
             right: 0,
             top: playerRect.bottom,
             bottom: 0,
-            child: Material(color: cs.surface, child: const PlayerScreen()),
+            child: const GlassBackdrop(child: Material(type: MaterialType.transparency, child: PlayerScreen())),
           ),
         if (expanded)
           Positioned(
@@ -204,6 +208,28 @@ class _PlayerOverlayState extends ConsumerState<PlayerOverlay> {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// A round glass action with a caption under it (the player's secondary actions).
+class _PlayerAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _PlayerAction({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlassIconButton(icon: icon, tooltip: label, onPressed: onTap),
+        ExcludeSemantics(
+          child: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Glass.inkSoft)),
+        ),
       ],
     );
   }
@@ -245,7 +271,7 @@ class PlayerScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(item.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(item.title, style: const TextStyle(fontSize: 18, height: 1.3, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: Glass.ink)),
               if (item.channelTitle != null)
                 Text(item.channelTitle!, style: const TextStyle(color: kMutedGray)),
               if (state.error != null)
@@ -253,6 +279,14 @@ class PlayerScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(state.error!, style: const TextStyle(color: kDangerRed)),
                 ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  formatPlayTime(state.positionSeconds, state.durationSeconds),
+                  key: const ValueKey('player-position'),
+                  style: const TextStyle(color: kMutedGray, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
+              ),
             ],
           ),
         ),
@@ -265,7 +299,9 @@ class PlayerScreen extends ConsumerWidget {
               onPressed: state.list.hasPrevious ? notifier.previous : null,
             ),
             IconButton.filled(
+              key: const ValueKey('player-play-pause'),
               iconSize: 36,
+              tooltip: state.playing ? 'Pause' : 'Play',
               icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
               onPressed: notifier.togglePlay,
             ),
@@ -276,66 +312,82 @@ class PlayerScreen extends ConsumerWidget {
             ),
           ],
         ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 4,
-          children: [
-            TextButton.icon(
-              key: const ValueKey('player-thumb-up'),
-              onPressed: () => _thumb(context, ref, item, 'up'),
-              icon: const Icon(Icons.thumb_up_alt_outlined),
-              label: const Text('Like'),
-            ),
-            TextButton.icon(
-              key: const ValueKey('player-thumb-down'),
-              onPressed: () => _thumb(context, ref, item, 'down'),
-              icon: const Icon(Icons.thumb_down_alt_outlined),
-              label: const Text('Not for me'),
-            ),
-            TextButton.icon(
-              onPressed: () => addToQueue(context, ref, item),
-              icon: const Icon(Icons.queue),
-              label: const Text('Queue'),
-            ),
-            TextButton.icon(
-              onPressed: () => blockVideo(context, ref, item),
-              icon: const Icon(Icons.block),
-              label: const Text('Block'),
-            ),
-            TextButton.icon(
-              onPressed: () => SystemChrome.setPreferredOrientations(
-                const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
-              ),
-              icon: const Icon(Icons.screen_rotation),
-              label: const Text('Landscape'),
-            ),
-            TextButton.icon(
-              onPressed: () => openInYouTube(context, item),
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('YouTube'),
-            ),
-            TextButton.icon(
-              onPressed: () => showVideoActions(context, ref, item, fromPlayer: true),
-              icon: const Icon(Icons.more_horiz),
-              label: const Text('More'),
-            ),
-          ],
-        ),
-        const Divider(),
+        // Primary: how did it fit (the same glass capsule as the cards).
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.only(top: 8),
+          child: Center(
+            child: FeedbackCapsule(
+              key: const ValueKey('player-feedback'),
+              // Shows the verdict already given (from the video list), so the state stays visible.
+              verdict: ref.watch(videosProvider.select((v) {
+                for (final video in v.valueOrNull?.videos ?? const <Video>[]) {
+                  if (video.videoId == item.videoId) return video.verdict;
+                }
+                return null;
+              })),
+              upLabel: 'Like',
+              downLabel: 'Not for me',
+              noMatchLabel: "Doesn't match",
+              showText: true,
+              onPressed: (dir) {
+                final current = ref.read(videosProvider).valueOrNull?.videos.where((v) => v.videoId == item.videoId).firstOrNull;
+                if (current?.verdict == dir) {
+                  clearFeedback(context, ref, item);
+                } else {
+                  _thumb(context, ref, item, dir);
+                }
+              },
+              onNoMatch: () => _noMatch(context, ref, item),
+            ),
+          ),
+        ),
+        // Secondary: round glass actions with captions.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _PlayerAction(icon: Icons.playlist_add_rounded, label: 'Queue', onTap: () => addToQueue(context, ref, item)),
+              _PlayerAction(icon: Icons.block_rounded, label: 'Block', onTap: () => blockVideo(context, ref, item)),
+              _PlayerAction(
+                icon: Icons.screen_rotation_rounded,
+                label: 'Landscape',
+                onTap: () => SystemChrome.setPreferredOrientations(
+                  const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+                ),
+              ),
+              _PlayerAction(icon: Icons.open_in_new_rounded, label: 'YouTube', onTap: () => openInYouTube(context, item)),
+              _PlayerAction(
+                icon: Icons.more_horiz_rounded,
+                label: 'More',
+                onTap: () => showVideoActions(context, ref, item, fromPlayer: true),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
           child: Text(
             'Playing ${state.list.index + 1} of ${state.list.items.length}',
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.1, color: Glass.ink),
           ),
         ),
         for (var i = 0; i < state.list.items.length; i++)
-          ListTile(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            child: ListTile(
             dense: true,
             selected: i == state.list.index,
-            selectedTileColor: kPrimaryRed.withValues(alpha: 0.08),
+            // A rounded glass row instead of a full-width band.
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: i == state.list.index ? Colors.white : Colors.transparent),
+            ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            visualDensity: const VisualDensity(vertical: 1),
+            selectedTileColor: Colors.white.withValues(alpha: 0.7),
             leading: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(10),
               child: SizedBox(
                 width: 64,
                 height: 36,
@@ -350,9 +402,21 @@ class PlayerScreen extends ConsumerWidget {
             subtitle: Text(state.list.items[i].channelTitle ?? ''),
             onTap: () => notifier.jumpTo(i),
           ),
+          ),
       ],
     );
   }
+}
+
+/// `1:05 / 12:30` (or just the position while the length is unknown).
+String formatPlayTime(int position, int duration) {
+  String f(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  return duration > 0 ? '${f(position)} / ${f(duration)}' : f(position);
+}
+
+Future<void> _noMatch(BuildContext context, WidgetRef ref, PlayItem item) async {
+  ref.read(playerProvider.notifier).markJudged(item.videoId);
+  await markNoMatch(context, ref, item, surface: 'player');
 }
 
 Future<void> _thumb(BuildContext context, WidgetRef ref, PlayItem item, String verdict) async {

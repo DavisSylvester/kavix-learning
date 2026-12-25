@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kavix_learning/core/api/api_client.dart';
 import 'package:kavix_learning/core/api/server_status_provider.dart';
 import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/app_badge.dart';
 
 void showMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -97,12 +98,10 @@ class ServerStatusChip extends ConsumerWidget {
     };
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: Chip(
-        avatar: Icon(Icons.circle, size: 10, color: color),
-        label: Text(label, style: const TextStyle(fontSize: 12)),
-        visualDensity: VisualDensity.compact,
-        backgroundColor: Colors.white,
-        side: BorderSide.none,
+      child: Semantics(
+        label: label,
+        excludeSemantics: true,
+        child: AppBadge(label, color: color),
       ),
     );
   }

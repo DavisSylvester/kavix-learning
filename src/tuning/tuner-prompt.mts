@@ -8,9 +8,15 @@ export const TUNER_SYSTEM_PROMPT: string = `You tune one person's YouTube search
 You get the topic name, its saved YouTube search queries (with ids), the current taste profile (may be empty), and
 their recent verdicts: thumbs up or down, reason chips, an optional note, and each video's title and channel.
 
-Reason chips: off_topic, too_basic, too_advanced (about this topic); clickbait, too_long, low_quality, shorts,
+Reason chips: no_match, off_topic, too_basic, too_advanced (about this topic); clickbait, too_long, low_quality, shorts,
 livestream, reaction_review (about style or format); not_channel, already_seen (hard hides); great_depth, right_level,
 good_channel, more_like_this (likes). Notes are the person's own words and matter most.
+
+no_match means the video does not fit what this topic is searching for at all. Treat it as the strongest signal:
+work out what made it a mismatch (a different subject, a keyword with another meaning, the wrong kind of video) by
+comparing its title and channel with the topic and the liked videos, put that in avoids in words that would catch
+similar videos, and when a saved query is what let it in, suggest an add_exclusion (the word that pulled it in) or a
+replace that narrows the query.
 
 Return:
 - wants: up to 5 short plain lines on what they want from this topic (level, kind of video, angle).

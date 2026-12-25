@@ -5,6 +5,7 @@ import 'package:kavix_learning/features/topics/models/topic.dart';
 import 'package:kavix_learning/features/topics/providers/topics_provider.dart';
 import 'package:kavix_learning/features/topics/widgets/topic_dialogs.dart';
 import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/app_badge.dart';
 import 'package:kavix_learning/shared/widgets/common.dart';
 
 class TopicCard extends ConsumerWidget {
@@ -44,20 +45,10 @@ class TopicCard extends ConsumerWidget {
               ),
             ),
             if (ranker != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: (ranker == 'claude' ? Colors.deepPurple : kSuccessGreen)
-                      .withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  ranker,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: ranker == 'claude' ? Colors.deepPurple : kSuccessGreen,
-                  ),
-                ),
+              AppBadge(
+                ranker,
+                color: ranker == 'claude' ? const Color(0xFF7C3AED) : kSuccessGreen,
+                icon: ranker == 'claude' ? Icons.auto_awesome : Icons.memory,
               ),
           ],
         ),

@@ -3,6 +3,9 @@ import type { IReasonInfo, ITaste, ITasteVideo } from '../interfaces/index.mjs';
 
 /** Every reason chip, in display order. Clients render chips from this list (`GET /v1/feedback/reasons`). */
 export const REASONS: IReasonInfo[] = [
+  // One tap from the tile or player: the video does not fit what the topic is searching for. Hides it
+  // and makes the AI work out why, right away, so similar videos stop being picked.
+  { id: 'no_match', label: "Doesn't match criteria", verdict: 'down', group: 'content', scope: 'topic' },
   { id: 'off_topic', label: 'Off-topic', verdict: 'down', group: 'content', scope: 'topic' },
   { id: 'too_basic', label: 'Too basic', verdict: 'down', group: 'content', scope: 'topic' },
   { id: 'too_advanced', label: 'Too advanced', verdict: 'down', group: 'content', scope: 'topic' },

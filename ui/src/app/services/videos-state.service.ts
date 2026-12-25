@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { ApiService } from './api.service';
 import { QueueStateService } from './queue-state.service';
 import { TuningStateService } from './tuning-state.service';
+import { hiddenNotice } from './feedback-logic';
 import { describeHttpError } from './http-error';
 import type { IFeedbackChoice } from '../components/feedback-chips/feedback-chips.component';
 import type {
@@ -299,7 +300,7 @@ export class VideosStateService {
           const hideChannel = res.feedback.reasons.includes('not_channel') && video.channelId !== null;
           this.videos.update((all) => all.filter((v) => v.videoId !== video.videoId && !(hideChannel && v.channelId === video.channelId)));
           this.total.update((t) => Math.max(0, t - 1));
-          this.notice.set(hideChannel ? `Hidden: ${video.channelTitle ?? 'that channel'}.` : 'Hidden.');
+          this.notice.set(hiddenNotice(res.feedback.reasons, hideChannel ? video.channelTitle ?? 'that channel' : null));
           return;
         }
         this.videos.update((all) =>

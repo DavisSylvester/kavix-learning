@@ -21,9 +21,10 @@ export class TuningService {
     this.hooks.push(hook);
   }
 
-  public async schedule(userId: string, topicId: string, isDislike: boolean): Promise<{ generation: number; dislikesSinceReview: number }> {
+  /** `urgent` (a "Doesn't match criteria" verdict) tunes at once instead of after the debounce. */
+  public async schedule(userId: string, topicId: string, isDislike: boolean, urgent: boolean = false): Promise<{ generation: number; dislikesSinceReview: number }> {
     const now = this.now();
-    const bumped = await this.deps.profiles.bump(userId, topicId, new Date(now.getTime() + this.deps.debounceMs), isDislike);
+    const bumped = await this.deps.profiles.bump(userId, topicId, new Date(now.getTime() + (urgent ? 0 : this.deps.debounceMs)), isDislike);
     if (!this.deps.tuner) return bumped;
     try {
       await this.deps.dispatcher.dispatch(

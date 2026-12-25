@@ -105,7 +105,7 @@ class QueueScreen extends ConsumerWidget {
                 final q = list[i];
                 return ListTile(
                   key: ValueKey(q.videoId),
-                  tileColor: playingId == q.videoId ? kPrimaryRed.withValues(alpha: 0.08) : null,
+                  tileColor: playingId == q.videoId ? kBrandViolet.withValues(alpha: 0.08) : null,
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: SizedBox(

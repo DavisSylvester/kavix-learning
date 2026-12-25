@@ -34,6 +34,7 @@ searched.
 
 | Chip | Group | Scope | Effect |
 |---|---|---|---|
+| Doesn't match criteria | Content | This topic | One tap on the tile or in the player (no sheet). Hides the video, lowers its channel in the topic, and runs the AI tune at once; the tuner works out what made it a mismatch, adds it to the avoids and may suggest a query exclusion or rewrite. Added 2026-12-25 |
 | Off-topic | Content | This topic | Lowers the score; evidence for the topic profile and query rewrites |
 | Too basic | Content | This topic | Lowers the score; profile gets "wants more advanced" |
 | Too advanced | Content | This topic | Lowers the score; profile gets "wants more introductory" |
