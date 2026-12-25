@@ -101,6 +101,8 @@
 - [X] Phase 3 refine and Better picks (quota guard) — 85 API tests, UI 34, mobile 42
 - [X] Phase 3 merged with admin as PR #30 (`816acb9`), CI 6/6
 - [X] Phase 4 suggestions panel, approve/reject, tune prompt — 89 API tests, UI 35, mobile 43
-- [ ] Phase 5 weekly email
+- [X] Phase 4 merged with admin as PR #31 (`2df2131`), CI 6/6
+- [X] Phase 5 weekly email — weekly job + Sunday 08:00 CST schedule in CDK; 92 API tests
+- [ ] Deploy (cdk) to create the weekly schedule, then invoke the worker once with `{"type":"weekly"}` to see the email
 - [ ] Phase 6 push notifications (FCM) — needs a Firebase project from the owner
 

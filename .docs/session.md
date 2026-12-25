@@ -150,4 +150,9 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   add_exclusion through `TopicsService`), panel gains suggestions/canDecide/tunePrompt, `POST .../tuning/reviewed`,
   feedback reply `tunePrompt` after 3 dislikes. Web AI panel shows the tune prompt, "What the AI learned" and the diffs;
   mobile card the same plus a "Tune this topic?" dialog right after the third dislike.
+- Phase 4 merged as PR #31. Phase 5 (`feature/search-feedback-p5`): `WeeklySummaryService` (per-topic likes/dislikes,
+  top reasons, owner profile, Better picks count, pending suggestions; skips quiet weeks), `weekly` worker job,
+  EventBridge schedule Sunday 08:00 America/Chicago in `infra/aws/lib/app-stack.ts`, `WEEKLY_CRON` for local.
+- Trap: a multi-edit Python helper exits on the first missing anchor and writes nothing for that file, but earlier
+  files in the same script were already written; re-check which files changed before re-running.
 

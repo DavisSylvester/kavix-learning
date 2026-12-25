@@ -178,6 +178,17 @@ export class AppStack extends Stack {
       enabled: true,
     });
 
+    new scheduler.Schedule(this, 'WeeklySummarySchedule', {
+      scheduleName: resourceName('weekly-summary'),
+      description: 'Weekly tuning summary email, Sunday 08:00 America/Chicago',
+      schedule: scheduler.ScheduleExpression.cron({ minute: '0', hour: '8', weekDay: 'SUN', timeZone: TimeZone.AMERICA_CHICAGO }),
+      target: new schedulerTargets.LambdaInvoke(workerFn, {
+        input: scheduler.ScheduleTargetInput.fromObject({ type: 'weekly' }),
+        retryAttempts: 0,
+      }),
+      enabled: true,
+    });
+
     // ---- Web bucket ----
     const webBucket: s3.Bucket = new s3.Bucket(this, 'WebBucket', {
       bucketName: resourceName('web'),

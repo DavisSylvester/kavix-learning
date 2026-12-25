@@ -27,10 +27,19 @@ const schedule: Cron | null = env.DIGEST_CRON
     });
   })
   : null;
+const weeklySchedule: Cron | null = env.WEEKLY_CRON
+  ? new Cron(env.WEEKLY_CRON, { timezone: env.DIGEST_TZ, protect: true }, () => {
+    container.weekly.send().catch((err: unknown) => {
+      logger.error('Scheduled weekly summary crashed', { err: err instanceof Error ? err.message : String(err) });
+    });
+  })
+  : null;
+if (weeklySchedule) logger.info('Weekly summary scheduled', { cron: env.WEEKLY_CRON, tz: env.DIGEST_TZ, next: weeklySchedule.nextRun()?.toISOString() ?? null });
 if (schedule) logger.info('Daily digest scheduled', { cron: env.DIGEST_CRON, tz: env.DIGEST_TZ, next: schedule.nextRun()?.toISOString() ?? null });
 
 const shutdown = async (): Promise<void> => {
   schedule?.stop();
+  weeklySchedule?.stop();
   await app.stop();
   await container.mongo.close();
   process.exit(0);

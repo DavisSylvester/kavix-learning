@@ -27,10 +27,16 @@ export const TuneJobSchema = Type.Object({
   generation: Type.Integer({ minimum: 1 }),
 });
 
-export const JobSchema = Type.Union([TopicJobSchema, SubscriptionJobSchema, DailyJobSchema, TuneJobSchema]);
+/** The weekly tuning summary email (EventBridge Scheduler, Sunday 08:00 America/Chicago). */
+export const WeeklyJobSchema = Type.Object({
+  type: Type.Literal('weekly'),
+});
+
+export const JobSchema = Type.Union([TopicJobSchema, SubscriptionJobSchema, DailyJobSchema, TuneJobSchema, WeeklyJobSchema]);
 
 export type TopicJob = Static<typeof TopicJobSchema>;
 export type SubscriptionJob = Static<typeof SubscriptionJobSchema>;
 export type DailyJob = Static<typeof DailyJobSchema>;
 export type TuneJob = Static<typeof TuneJobSchema>;
+export type WeeklyJob = Static<typeof WeeklyJobSchema>;
 export type Job = Static<typeof JobSchema>;
