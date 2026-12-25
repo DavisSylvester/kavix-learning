@@ -112,3 +112,19 @@ Durable facts and decisions. Dates are absolute; times are US Central.
   - Trap: the first image (unbundled, with `googleapis`) took 38 s to cold-start and blew Lambda's 10 s init limit.
     Bundling with `bun build` and `@googleapis/youtube` brought it to ~3 s. Keep the bundle; don't add heavy deps.
   - Way back to containers: docs/aws-upgrade-path-internal-alb.md (internal ALB + CloudFront VPC origin, ~$33/month).
+
+## AI-assisted search feedback (2026-12-24/25)
+
+- Design and owner decisions: `docs/search-feedback-design.md` (interview of 2026-12-24, follow-ups 2026-12-25).
+- Shared runs stay one YouTube search per topic; they follow the owner's taste (`OWNER_SUB`). Per-user taste only
+  re-sorts and hides in `/v1/videos` and `/v1/digest/latest`. Without `OWNER_SUB` no taste reaches the runs or email links.
+- Claude writes taste profiles, refined queries and suggestions (owner's choice); scoring stays local-first. The
+  tuner shares the Anthropic client and `CLAUDE_MODEL`; `RANKER_FALLBACK=none` turns tuning off.
+- Quota guard counts only the API-key search client (`quota_ledger`, Pacific day). The subscription run uses the OAuth
+  client's project and is not counted.
+- Push needs no google-services.json: Firebase starts from dart-defines (`PushConfig`), so builds work without Firebase.
+- Trap: `firebase_messaging` 17 deprecates `getToken`/`onTokenRefresh` for `register()`/`onRegistered`, but `register()`
+  needs an opt-in (manifest/plist) and returns an installation ID, not the token FCM HTTP v1 `message.token` takes. We
+  keep the token API (with `// ignore: deprecated_member_use`). Sign-out unregisters the phone before Auth0 logout.
+- FCM: delete a device only on an explicit `UNREGISTERED` errorCode; a bare 404/INVALID_ARGUMENT can be a config error.
+

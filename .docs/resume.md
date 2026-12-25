@@ -2,6 +2,17 @@
 
 ## Where to pick up
 
+2026-12-25 (CST): AI-assisted search feedback (`docs/search-feedback-design.md`), all 6 phases built and merged
+(PRs #28–#33). To make it live in the cloud:
+1. Put `OWNER_SUB` (owner's Auth0 sub) in Secrets Manager `kavix-learning-app-prod`, deploy with CDK (adds the weekly
+   schedule), then `bun run migrate:ratings` against Atlas (stars → thumbs).
+2. Push: create a Firebase project with an Android app `ai.dsylvester.kavixlearning`, put its service-account JSON (one
+   line) in the secret as `FCM_SERVICE_ACCOUNT_JSON`, and build the app with `--dart-define=FIREBASE_API_KEY=...
+   FIREBASE_APP_ID=... FIREBASE_SENDER_ID=... FIREBASE_PROJECT_ID=...` (public values; no google-services.json needed).
+   Play Data safety then needs "Device or other IDs" (the FCM token) declared.
+
+Earlier:
+
 2026-12-24 (CST): the Play production release of Kavix Learning 1.0.1 (2) is fully prepared but **not submitted**.
 Next action: owner says yes, then in Play Console (app 4975616574540355346) Publishing overview click
 "Submit 11 changes for review". Managed publishing is off, so it goes public as soon as Google approves.
@@ -65,6 +76,12 @@ USB phone over the local API instead of the cloud: `adb reverse tcp:3101 tcp:310
 - **Origin verify**: the `X-Origin-Verify` header CloudFront adds; the API Lambda returns 403 without it (except `/health`).
 - **Worker**: the `kavix-learning-worker-prod` Lambda that runs searches, subscription runs and the 05:00 digest (`POST /events`).
 - **Dispatcher**: `IJobDispatcher`; Lambda invoke in AWS (`WORKER_FUNCTION_NAME` set), in-process locally.
+- **Verdict**: a thumbs up/down with reason chips (`feedback` collection; replaced the 1-5 stars).
+- **Taste**: per-user learned rules (`taste_rules`): hard hides (`channel_block`, `seen`) and soft weights (`channel`,
+  `pattern`, `duration_cap`), scope `global` or a topic id. **Taste profile**: Claude's wants/avoids per user+topic.
+- **Tune**: the debounced Claude call after verdicts (`tune` worker job, generation counter in `topic_profiles`).
+  **Refine**: the one-page search of the tune's refined query that fills **Better picks**.
+- **Suggestion**: a proposed query change (`query_suggestions`); only `OWNER_SUB` accepts or rejects.
 
 ## Rules and patterns
 
@@ -80,4 +97,7 @@ USB phone over the local API instead of the cloud: `adb reverse tcp:3101 tcp:310
 - Local `.env` (git-ignored): YouTube key, Google OAuth client, Telegram, rating-link secret, Mongo URI.
 - `.env.e2e.local`: Auth0 test user emails/passwords and the e2e provisioner client. `.env.test.local`: `MONGOMS_SYSTEM_BINARY`.
 - AWS Secrets Manager `kavix-learning-app-prod`: all runtime values for the cloud API (Mongo URI is the BJJ cluster).
+  New keys for search feedback: `OWNER_SUB`, `FCM_SERVICE_ACCOUNT_JSON` (optional). Tunables with defaults in
+  `src/config/env.mts`: `TUNE_DEBOUNCE_MS` 120000, `REFINE_DAILY_CAP` 30, `BETTER_PICKS_PER_REFINE` 5,
+  `YOUTUBE_DAILY_QUOTA` 10000, `TUNE_PROMPT_AFTER` 3, `WEEKLY_CRON` (local only).
 - Versions: Bun 1.5.0, TypeScript 6.0.3 (typescript-eslint supports < 6.1), Angular 21, Flutter 3.47.2, CDK CLI 2.1100.

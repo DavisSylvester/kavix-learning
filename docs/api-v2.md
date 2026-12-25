@@ -115,6 +115,14 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
   per Pacific day, and never into the daily runs' need (active queries x 200 + 1000) of `YOUTUBE_DAILY_QUOTA` (10000).
   Units are counted per Pacific day in `quota_ledger` by the API-key search client.
 
+### Push (FCM HTTP v1; off until `FCM_SERVICE_ACCOUNT_JSON` is set)
+- `GET /push/status` → `{ enabled: boolean }`
+- `POST /devices` `{ token: string (20-4096); platform: 'android'|'ios'|'web' }` → **201** — the phone's FCM token for
+  the caller (a token moves to whoever registered it last). `DELETE /devices/:token` → `{ success: true }` | 404.
+- When a tune adds new query suggestions to a topic, the owner's phones get "<topic>: N suggested change(s)" with data
+  `{ kind: 'suggestions', topicId }`; tapping opens the topic's videos with the AI card. Tokens FCM reports as
+  unregistered are deleted.
+
 ### Weekly summary (no route)
 - Worker job `{ "type": "weekly" }` — EventBridge Scheduler `kavix-learning-weekly-summary-prod`, Sunday 08:00
   America/Chicago; locally set `WEEKLY_CRON` (in `DIGEST_TZ`). Sends, through the digest notifiers (email to

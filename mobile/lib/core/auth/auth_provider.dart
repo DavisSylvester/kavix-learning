@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kavix_learning/core/push/push_service.dart';
 import 'package:kavix_learning/core/auth/auth_service.dart';
 
 final authServiceProvider = Provider<AuthService>((ref) => Auth0AuthService());
@@ -39,6 +40,8 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> signOut() async {
+    // Unregister the phone first: it needs the session that logout is about to clear.
+    await ref.read(pushServiceProvider).stop();
     await ref.read(authServiceProvider).logout();
     state = const AuthState(status: AuthStatus.signedOut);
   }

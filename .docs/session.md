@@ -155,4 +155,10 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   EventBridge schedule Sunday 08:00 America/Chicago in `infra/aws/lib/app-stack.ts`, `WEEKLY_CRON` for local.
 - Trap: a multi-edit Python helper exits on the first missing anchor and writes nothing for that file, but earlier
   files in the same script were already written; re-check which files changed before re-running.
+- Phase 5 review (Copilot, 2 threads) fixed on the p5 branch from a scratchpad worktree while the APK built: text
+  summary now carries the topic link (Telegram only gets text), picks counted for the owner only. Phase 6
+  (`feature/search-feedback-p6`): `devices`, FCM HTTP v1 sender (jose-signed service-account JWT, cached token,
+  invalid tokens dropped), push to the owner on new suggestions, mobile `PushService` (dart-define Firebase options,
+  register after sign-in, unregister on sign-out, tap opens the topic). Push stays off until the owner creates the
+  Firebase project.
 

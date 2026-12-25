@@ -69,9 +69,10 @@ class _VideosScreenState extends ConsumerState<VideosScreen> {
           if (state.videos.isEmpty) {
             return RefreshIndicator(
               onRefresh: () => ref.read(videosProvider.notifier).refresh(),
-              child: ListView(children: const [
-                SizedBox(height: 120),
-                EmptyView(icon: Icons.video_library_outlined, message: 'No videos match these filters.'),
+              child: ListView(children: [
+                if (filter.topicId != null) BetterPicksSection(topicId: filter.topicId!),
+                const SizedBox(height: 120),
+                const EmptyView(icon: Icons.video_library_outlined, message: 'No videos match these filters.'),
               ]),
             );
           }
