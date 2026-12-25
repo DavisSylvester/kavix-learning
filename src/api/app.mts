@@ -7,6 +7,7 @@ import { originVerifyPlugin } from './plugins/origin-verify.plugin.mjs';
 import { workerRoutes } from './routes/worker.routes.mjs';
 import { topicsRoutes } from './routes/topics.routes.mjs';
 import { videosRoutes } from './routes/videos.routes.mjs';
+import { feedbackRoutes } from './routes/feedback.routes.mjs';
 import { runsRoutes } from './routes/runs.routes.mjs';
 import { queueRoutes } from './routes/queue.routes.mjs';
 import { blocksRoutes } from './routes/blocks.routes.mjs';
@@ -21,7 +22,8 @@ import { NotConnectedError, RepositoryError } from '../errors/index.mjs';
 export function createApp(c: Container) {
   const v1 = new Elysia({ prefix: '/v1' })
     .use(topicsRoutes(c.topics, c.verifier))
-    .use(videosRoutes(c.videos, c.ratings, c.verifier))
+    .use(videosRoutes(c.videos, c.ratings, c.feedback, c.verifier))
+    .use(feedbackRoutes(c.feedback, c.verifier))
     .use(runsRoutes(c.runs, c.stats, c.verifier))
     .use(queueRoutes(c.queue, c.verifier))
     .use(blocksRoutes(c.blocks, c.verifier))
@@ -59,9 +61,13 @@ export function createApp(c: Container) {
       if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !c.links.verify(query.v, query.t, rating, query.s)) {
         return status(400, '<p>This rating link is not valid.</p>');
       }
-      const saved = await c.ratings.submit(query.v, rating, query.t || null, null, null);
+      const saved = await c.ratings.submit(query.v, rating, query.t || null, null, c.env.OWNER_SUB || null);
       if (!saved) return status(404, '<p>That video is no longer in your digest.</p>');
-      return `<p>Thanks, rated ${rating}/5.</p><p><a href="${c.env.WEB_BASE_URL}">Open Kavix Learning</a></p>`;
+      const verdict = rating >= 4 ? 'up' : rating <= 2 ? 'down' : null;
+      if (verdict && c.env.OWNER_SUB) {
+        await c.feedback.submit({ sub: c.env.OWNER_SUB, email: null }, { videoId: query.v, verdict, topicId: query.t || null, surface: 'email' });
+      }
+      return `<p>Thanks, ${verdict === 'up' ? 'more like this' : verdict === 'down' ? 'less like this' : 'noted'}.</p><p><a href="${c.env.WEB_BASE_URL}">Open Kavix Learning</a></p>`;
     }, {
       query: t.Object({ v: t.String(), t: t.String(), r: t.String(), s: t.String() }),
       detail: { tags: ['Ratings'], summary: 'One-click rating from a digest email (HMAC-signed link, no sign-in)' },

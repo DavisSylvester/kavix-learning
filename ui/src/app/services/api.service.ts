@@ -9,6 +9,9 @@ import type {
   IPlaylistResult,
   IQueueItem,
   IRating,
+  IReasonInfo,
+  IFeedbackInput,
+  IFeedbackResult,
   IRatingsResponse,
   IRun,
   IRunVideosResponse,
@@ -134,6 +137,19 @@ export class ApiService {
     const body: { videoId: string; rating: number; topicId?: string } = { videoId, rating };
     if (topicId) body.topicId = topicId;
     return this.http.post<IRating>(`${this.base}/ratings`, body);
+  }
+
+  // ── Feedback (thumbs + reason chips) ───────────────────────────────────────
+  public getFeedbackReasons(): Observable<{ reasons: IReasonInfo[] }> {
+    return this.http.get<{ reasons: IReasonInfo[] }>(`${this.base}/feedback/reasons`);
+  }
+
+  public submitFeedback(input: IFeedbackInput): Observable<IFeedbackResult> {
+    return this.http.post<IFeedbackResult>(`${this.base}/feedback`, input);
+  }
+
+  public removeFeedback(videoId: string): Observable<ISuccess> {
+    return this.http.delete<ISuccess>(`${this.base}/feedback/${encodeURIComponent(videoId)}`);
   }
 
   public getVideoRatings(videoId: string): Observable<IRatingsResponse> {

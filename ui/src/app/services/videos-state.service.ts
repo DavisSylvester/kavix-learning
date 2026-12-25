@@ -2,7 +2,9 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { ApiService } from './api.service';
 import { QueueStateService } from './queue-state.service';
 import { describeHttpError } from './http-error';
+import type { IFeedbackChoice } from '../components/feedback-chips/feedback-chips.component';
 import type {
+  IReasonInfo,
   IVideoQuery,
   IVideoWithRating,
   IVideosResponse,
@@ -36,6 +38,10 @@ export class VideosStateService {
   readonly searchTerm = signal<string>('');
   readonly selectedVideo = signal<{ videoId: string; title: string; channelTitle: string | null } | null>(null);
   readonly submittingRating = signal<boolean>(false);
+  /** Reason chips from the API, loaded once. */
+  readonly reasons = signal<IReasonInfo[]>([]);
+  /** Videos whose feedback is being saved. */
+  readonly savingFeedback = signal<ReadonlySet<string>>(new Set<string>());
 
   // Server-side filters
   readonly selectedDate = signal<string>('');
@@ -260,21 +266,70 @@ export class VideosStateService {
     }
   }
 
-  // ── Ratings ────────────────────────────────────────────────────────────────
-  setRating(videoId: string, rating: number): void {
-    if (this.submittingRating()) return;
-    this.submittingRating.set(true);
-    this.api.submitRating(videoId, rating, this.topicFilter()).subscribe({
-      next: (saved): void => {
+  // ── Feedback (thumbs + reason chips) ──────────────────────────────────────
+  loadReasons(): void {
+    if (this.reasons().length > 0) return;
+    this.api.getFeedbackReasons().subscribe({
+      next: (r): void => this.reasons.set(r.reasons),
+      error: (): void => this.reasons.set([]),
+    });
+  }
+
+  isSavingFeedback(videoId: string): boolean {
+    return this.savingFeedback().has(videoId);
+  }
+
+  sendFeedback(video: IVideoWithRating, choice: IFeedbackChoice): void {
+    this.markSaving(video.videoId, true);
+    this.api.submitFeedback({
+      videoId: video.videoId,
+      verdict: choice.verdict,
+      reasons: choice.reasons,
+      note: choice.note,
+      topicId: this.topicFilter(),
+      surface: 'web',
+      channelScope: choice.channelScope,
+    }).subscribe({
+      next: (res): void => {
+        this.markSaving(video.videoId, false);
+        if (res.hidden) {
+          const hideChannel = res.feedback.reasons.includes('not_channel') && video.channelId !== null;
+          this.videos.update((all) => all.filter((v) => v.videoId !== video.videoId && !(hideChannel && v.channelId === video.channelId)));
+          this.total.update((t) => Math.max(0, t - 1));
+          this.notice.set(hideChannel ? `Hidden: ${video.channelTitle ?? 'that channel'}.` : 'Hidden.');
+          return;
+        }
         this.videos.update((all) =>
-          all.map((v) => (v.videoId === videoId ? { ...v, rating: saved.rating } : v)),
+          all.map((v) => (v.videoId === video.videoId ? { ...v, verdict: res.feedback.verdict, reasons: res.feedback.reasons } : v)),
         );
-        this.submittingRating.set(false);
       },
       error: (err: unknown): void => {
-        this.submittingRating.set(false);
-        this.notice.set(describeHttpError(err, 'Failed to save the rating.'));
+        this.markSaving(video.videoId, false);
+        this.notice.set(describeHttpError(err, 'Failed to save your feedback.'));
       },
+    });
+  }
+
+  clearFeedback(video: IVideoWithRating): void {
+    this.markSaving(video.videoId, true);
+    this.api.removeFeedback(video.videoId).subscribe({
+      next: (): void => {
+        this.markSaving(video.videoId, false);
+        this.videos.update((all) => all.map((v) => (v.videoId === video.videoId ? { ...v, verdict: null, reasons: [] } : v)));
+      },
+      error: (err: unknown): void => {
+        this.markSaving(video.videoId, false);
+        this.notice.set(describeHttpError(err, 'Failed to undo your feedback.'));
+      },
+    });
+  }
+
+  private markSaving(videoId: string, saving: boolean): void {
+    this.savingFeedback.update((s) => {
+      const next = new Set(s);
+      if (saving) next.add(videoId);
+      else next.delete(videoId);
+      return next;
     });
   }
 

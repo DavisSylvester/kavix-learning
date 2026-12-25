@@ -15,6 +15,9 @@ import { PreferencesRepository } from './repository/preferences.repository.mjs';
 import { BlocksRepository } from './repository/blocks.repository.mjs';
 import { OverridesRepository } from './repository/overrides.repository.mjs';
 import { OAuthTokensRepository } from './repository/oauth-tokens.repository.mjs';
+import { FeedbackRepository } from './repository/feedback.repository.mjs';
+import { TasteRepository } from './repository/taste.repository.mjs';
+import { FeedbackService } from './services/feedback.service.mjs';
 import { LocalAiRanker } from './ranking/local-ai.ranker.mjs';
 import { ClaudeRanker } from './ranking/claude.ranker.mjs';
 import { RankingService } from './ranking/ranking.service.mjs';
@@ -54,6 +57,8 @@ export type Repositories = {
   blocks: BlocksRepository;
   overrides: OverridesRepository;
   oauthTokens: OAuthTokensRepository;
+  feedback: FeedbackRepository;
+  taste: TasteRepository;
 };
 
 export type Container = {
@@ -73,6 +78,7 @@ export type Container = {
   videos: VideosService;
   runs: RunsService;
   ratings: RatingsService;
+  feedback: FeedbackService;
   stats: StatsService;
   queue: QueueService;
   blocks: BlocksService;
@@ -107,6 +113,8 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     blocks: new BlocksRepository(mongo),
     overrides: new OverridesRepository(mongo),
     oauthTokens: new OAuthTokensRepository(mongo),
+    feedback: new FeedbackRepository(mongo),
+    taste: new TasteRepository(mongo),
   };
 
   const verifier = overrides.verifier ?? JwksTokenVerifier.forAuth0(env.AUTH0_DOMAIN, env.AUTH0_AUDIENCE);
@@ -140,6 +148,8 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     videos: repos.videos,
     runs: repos.runs,
     preferences: repos.preferences,
+    taste: repos.taste,
+    ownerSub: env.OWNER_SUB,
     search: overrides.search ?? new YouTubeSearchClient(env.YOUTUBE_API_KEY),
     ranking,
     renderer,
@@ -153,6 +163,8 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     videos: repos.videos,
     runs: repos.runs,
     preferences: repos.preferences,
+    taste: repos.taste,
+    ownerSub: env.OWNER_SUB,
     overrides: repos.overrides,
     exclusions: repos.blocks,
     ranking,
@@ -178,13 +190,14 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     dispatcher,
     worker,
     topics: new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner),
-    videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides),
+    videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides, repos.feedback, repos.taste),
     runs: runsService,
-    ratings: new RatingsService(repos.ratings, repos.videos, repos.preferences),
+    ratings: new RatingsService(repos.ratings, repos.videos),
+    feedback: new FeedbackService(repos.feedback, repos.taste, repos.videos, repos.preferences, repos.runs),
     stats: new StatsService(repos.videos, repos.topics, repos.ratings, repos.runs),
     queue: new QueueService(repos.queue, repos.videos),
     blocks: new BlocksService(repos.blocks),
-    digest: new DigestService(repos.runs, runsService, repos.blocks),
+    digest: new DigestService(repos.runs, runsService, repos.blocks, repos.taste),
     account: new YouTubeAccountService(repos.oauthTokens, googleOAuth, youtubeClient, signer, repos.runs, repos.queue),
   };
 }

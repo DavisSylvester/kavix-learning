@@ -72,13 +72,25 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
   → `{ videos: VideoWithRating[]; total: number; page: number; pageSize: number }`.
   `page` default 1, `pageSize` default 50 (max 200), `date` = `YYYY-MM-DD` first-seen day, `englishOnly` default `true`,
   `isShort` `true|false`, `source` `topic|subscription`, `publishedWithinDays` 1-3650. Newest published first.
-  Blocked videos and channels are always left out.
+  Blocked videos and channels, and the caller's own hides ("Not this channel", "Already seen"), are always left out.
+  Each video carries the caller's `verdict` (`up` | `down` | null) and `reasons` (chip ids).
 - `GET /videos/categories` → `string[]`
 - `PATCH /videos/:videoId/category` `{ parentCategory: string; subCategory?: string | null }` → `{ success: true }` | 404
 - `PATCH /videos/:videoId/short` `{ isShort: boolean }` → `{ success: true }` | 404
 - `DELETE /videos/:videoId` → `{ success: true; deletedVideoId: string }` | 404 (also removes it from queues)
-- `POST /ratings` `{ videoId: string; rating: 1-5; topicId?: string | null; feedback?: string }` → **201** `Rating` | 404
+- `POST /ratings` `{ videoId: string; rating: 1-5; topicId?: string | null; feedback?: string }` → **201** `Rating` | 404.
+  **Deprecated** (older app builds): 4-5 also records a thumbs-up and 1-2 a thumbs-down.
 - `GET /videos/:videoId/ratings` → `{ ratings: Rating[]; averageRating: number; total: number }`
+
+### Feedback (thumbs + reason chips; design in `docs/search-feedback-design.md`)
+- `GET /feedback/reasons` → `{ reasons: { id; label; verdict: 'up'|'down'; group; scope: 'topic'|'global'|'hard' }[] }`
+- `POST /feedback` `{ videoId; verdict: 'up'|'down'; reasons?: string[]; note?: string | null; topicId?: string | null;
+  surface?: 'web'|'mobile'|'player'|'email'; watchedSeconds?: number | null; channelScope?: 'topic'|'global' }`
+  → **201** `{ feedback: Feedback; hidden: boolean }` | 404. One verdict per user per video (a new one replaces it).
+  Chips that don't match the verdict are dropped. Without `topicId`, the topic whose run found the video is used.
+  `not_channel` and `already_seen` hide at once (`hidden: true`); the other chips adjust the caller's taste weights.
+- `DELETE /feedback/:videoId` → `{ success: true }` | 404 — takes the verdict back and un-hides.
+- `GET /digest/latest` follows the caller's hides and taste order.
 
 ### Runs and stats
 - `GET /runs?page&pageSize&topicId&status` → `{ data: Run[]; count: number; page: number; pageSize: number }`

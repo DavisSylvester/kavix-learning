@@ -50,10 +50,8 @@ ${sections}
   private card(v: DigestVideo, topicId: string | null): string {
     const rate = this.links.enabled
       ? `<p style="margin:8px 0 0;font-size:14px;">Rate:
-        <a href="${esc(this.links.link(v.videoId, topicId, 5))}">Love it</a> ·
-        <a href="${esc(this.links.link(v.videoId, topicId, 4))}">Good</a> ·
-        <a href="${esc(this.links.link(v.videoId, topicId, 3))}">Meh</a> ·
-        <a href="${esc(this.links.link(v.videoId, topicId, 1))}">Not for me</a></p>`
+        <a href="${esc(this.links.link(v.videoId, topicId, 5))}">&#128077; More like this</a> ·
+        <a href="${esc(this.links.link(v.videoId, topicId, 1))}">&#128078; Not for me</a></p>`
       : '';
     return `<div style="background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:16px;margin:14px 0;">
   ${v.thumbnailUrl ? `<a href="${esc(v.url)}"><img src="${esc(v.thumbnailUrl)}" alt="" style="max-width:100%;border-radius:8px;" /></a>` : ''}

@@ -33,6 +33,8 @@ export const EnvSchema = Type.Object({
   WEB_BASE_URL: Type.String({ default: 'http://localhost:4200' }),
   /** HMAC secret for the one-click rating links in digest emails. Empty = links disabled. */
   RATING_LINK_SECRET: Type.String({ default: '' }),
+  /** Auth0 subject of the owner. The shared runs and the digest email follow this user's taste; only they approve query changes. */
+  OWNER_SUB: Type.String({ default: '' }),
 
   TELEGRAM_BOT_TOKEN: Type.String({ default: '' }),
   TELEGRAM_CHAT_ID: Type.String({ default: '' }),

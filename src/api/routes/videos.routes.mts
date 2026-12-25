@@ -1,14 +1,15 @@
 import { Elysia, t } from 'elysia';
 import type { VideosService } from '../../services/videos.service.mjs';
 import type { RatingsService } from '../../services/ratings.service.mjs';
+import type { FeedbackService } from '../../services/feedback.service.mjs';
 import type { ITokenVerifier } from '../../interfaces/index.mjs';
 import { authPlugin } from '../auth.plugin.mjs';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Elysia infers the route and macro types from the chain; they feed OpenAPI and handler typing and are not practical to spell out.
-export function videosRoutes(svc: VideosService, ratings: RatingsService, verifier: ITokenVerifier) {
+export function videosRoutes(svc: VideosService, ratings: RatingsService, feedback: FeedbackService, verifier: ITokenVerifier) {
   return new Elysia({ detail: { tags: ['Videos'] } })
     .use(authPlugin(verifier))
-    .get('/videos', ({ query }) => svc.list({
+    .get('/videos', ({ query, user }) => svc.list({
       page: query.page ?? 1,
       pageSize: query.pageSize ?? 50,
       date: query.date ?? null,
@@ -18,7 +19,7 @@ export function videosRoutes(svc: VideosService, ratings: RatingsService, verifi
       source: query.source ?? null,
       category: query.category ?? null,
       publishedWithinDays: query.publishedWithinDays ?? null,
-    }), {
+    }, user.sub), {
       auth: true,
       query: t.Object({
         page: t.Optional(t.Integer({ minimum: 1 })),
@@ -31,7 +32,7 @@ export function videosRoutes(svc: VideosService, ratings: RatingsService, verifi
         category: t.Optional(t.String()),
         publishedWithinDays: t.Optional(t.Integer({ minimum: 1, maximum: 3650 })),
       }),
-      detail: { summary: 'Videos, newest first. Filters: first-seen date, language, Shorts, topic, source, category, max age. Blocked videos/channels are left out.' },
+      detail: { summary: 'Videos, newest first. Filters: first-seen date, language, Shorts, topic, source, category, max age. Blocked videos/channels and the caller\'s hides are left out; each video carries the caller\'s verdict.' },
     })
     .get('/videos/categories', () => svc.categories(), { auth: true, detail: { summary: 'All categories the ranker has assigned' } })
     .patch('/videos/:videoId/category', async ({ params, body, status }) =>
@@ -53,7 +54,10 @@ export function videosRoutes(svc: VideosService, ratings: RatingsService, verifi
     })
     .post('/ratings', async ({ body, user, status }) => {
       const saved = await ratings.submit(body.videoId, body.rating, body.topicId ?? null, body.feedback ?? null, user.sub);
-      return saved ? status(201, saved) : status(404, { error: 'Video not found' });
+      if (!saved) return status(404, { error: 'Video not found' });
+      const verdict = body.rating >= 4 ? 'up' : body.rating <= 2 ? 'down' : null;
+      if (verdict) await feedback.submit(user, { videoId: body.videoId, verdict, topicId: body.topicId ?? null, note: body.feedback ?? null });
+      return status(201, saved);
     }, {
       auth: true,
       body: t.Object({
@@ -62,7 +66,7 @@ export function videosRoutes(svc: VideosService, ratings: RatingsService, verifi
         topicId: t.Optional(t.Union([t.String(), t.Null()])),
         feedback: t.Optional(t.String({ maxLength: 2000 })),
       }),
-      detail: { summary: 'Rate a video (1-5). Also nudges the learned channel and category preferences.' },
+      detail: { summary: 'Legacy 1-5 star rating (older app builds). 4-5 also records a thumbs-up and 1-2 a thumbs-down.', deprecated: true },
     })
     .get('/videos/:videoId/ratings', ({ params }) => ratings.forVideo(params.videoId), { auth: true, detail: { summary: 'All ratings for a video' } });
 }

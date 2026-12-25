@@ -11,4 +11,6 @@ export interface IFoundVideo {
   queryText: string;
   isShort: boolean;
   defaultLanguage: string;
+  /** Length in seconds when known. */
+  durationSeconds?: number | null;
 }

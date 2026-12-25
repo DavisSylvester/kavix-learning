@@ -3,6 +3,7 @@ import type { TopicsRepository } from '../repository/topics.repository.mjs';
 import type { VideosRepository } from '../repository/videos.repository.mjs';
 import type { RunsRepository } from '../repository/runs.repository.mjs';
 import type { PreferencesRepository } from '../repository/preferences.repository.mjs';
+import type { TasteRepository } from '../repository/taste.repository.mjs';
 import type { RankingService } from '../ranking/ranking.service.mjs';
 import type { DigestRenderer } from '../digest/digest-renderer.mjs';
 
@@ -12,6 +13,10 @@ export interface ITopicRunnerDeps {
   videos: VideosRepository;
   runs: RunsRepository;
   preferences: PreferencesRepository;
+  /** Learned per-user taste. The shared runs (and the digest email) follow the owner's taste. */
+  taste: TasteRepository;
+  /** Auth0 subject of the owner; empty = no taste applied. */
+  ownerSub: string;
   search: IVideoSearch;
   ranking: RankingService;
   renderer: DigestRenderer;

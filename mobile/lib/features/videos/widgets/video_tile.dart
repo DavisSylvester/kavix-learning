@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:kavix_learning/features/feedback/widgets/thumbs.dart';
 import 'package:intl/intl.dart';
 import 'package:kavix_learning/features/videos/models/video.dart';
 import 'package:kavix_learning/shared/theme.dart';
-import 'package:kavix_learning/shared/widgets/common.dart';
 
 String formatPublished(String iso) {
   final d = DateTime.tryParse(iso)?.toLocal();
@@ -17,6 +17,9 @@ class VideoTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onMenu;
 
+  /// Thumbs up/down pressed (`up` or `down`). Null hides the thumbs.
+  final void Function(String verdict)? onThumb;
+
   const VideoTile({
     super.key,
     required this.video,
@@ -24,6 +27,7 @@ class VideoTile extends StatelessWidget {
     required this.onMenu,
     this.inQueue = false,
     this.playing = false,
+    this.onThumb,
   });
 
   @override
@@ -91,7 +95,6 @@ class VideoTile extends StatelessWidget {
                       runSpacing: 2,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (video.rating != null) StarRating(value: video.rating, size: 14),
                         if (video.isShort) _badge('Short', kDangerRed),
                         if (video.source == 'subscription') _badge('Sub', Colors.indigo),
                         if (inQueue) _badge('Queued', kSuccessGreen),
@@ -101,6 +104,7 @@ class VideoTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onThumb != null) Thumbs(verdict: video.verdict, onPressed: onThumb!, size: 18),
               IconButton(
                 icon: const Icon(Icons.more_vert),
                 visualDensity: VisualDensity.compact,

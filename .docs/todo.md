@@ -90,3 +90,14 @@
 - [ ] Declare trader status (owner chose "not a trader" 2026-12-24) — blocked: "Get started" is disabled with "Only the account owner can declare the trader status"; the Chrome profile used is not the account owner. Console calls 8684779075444484095 an *Organization account* with Davaco users (davaco.developer@gmail.com, expired davaco.com invites, ct-expense-publisher service account); owner must sign in as the account owner, and confirm "not a trader" still fits an organization account
 - [ ] Verify the reviewer account signs in without MFA — 2026-12-24: reviewer has 0 MFA enrollments, no MFA in repo Action code, e2e users in the same group passed cloud sign-in 2026-12-23; tenant MFA policy unread (provisioner M2M has only user scopes; CLI session expired). Final proof: owner signs in once as the reviewer
 - [ ] Optional: Auth0 Action `youtube-digest-allowlist` deny message still says the old name — change to "Kavix Learning"
+
+## AI-assisted search feedback (design: docs/search-feedback-design.md)
+
+- [X] Phase 1 feedback capture — backend 76 tests, UI build + 32 tests, flutter analyze clean + 40 tests
+- [ ] Set `OWNER_SUB` (owner's Auth0 sub) in the app secret, then run `bun run migrate:ratings` against Atlas — needed for the owner's taste in shared runs and for email thumbs
+- [ ] Phase 2 taste profile (Claude) and rerank
+- [ ] Phase 3 refine and Better picks (quota guard)
+- [ ] Phase 4 suggestions panel, approve/reject, tune prompt
+- [ ] Phase 5 weekly email
+- [ ] Phase 6 push notifications (FCM) — needs a Firebase project from the owner
+

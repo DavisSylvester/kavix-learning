@@ -7,7 +7,7 @@ import { authPlugin } from '../auth.plugin.mjs';
 export function digestRoutes(svc: DigestService, verifier: ITokenVerifier) {
   return new Elysia({ detail: { tags: ['Digest'] } })
     .use(authPlugin(verifier))
-    .get('/digest/latest', ({ query }) => svc.latest(query.source ?? null), {
+    .get('/digest/latest', ({ query, user }) => svc.latest(query.source ?? null, user.sub), {
       auth: true,
       query: t.Object({ source: t.Optional(t.Union([t.Literal('topic'), t.Literal('subscription')])) }),
       detail: { summary: 'The latest digest (videos picked for the email), grouped by category' },
