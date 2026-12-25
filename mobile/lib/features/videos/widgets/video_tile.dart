@@ -4,6 +4,7 @@ import 'package:kavix_learning/features/feedback/widgets/thumbs.dart';
 import 'package:intl/intl.dart';
 import 'package:kavix_learning/features/videos/models/video.dart';
 import 'package:kavix_learning/shared/theme.dart';
+import 'package:kavix_learning/shared/widgets/app_badge.dart';
 
 String formatPublished(String iso) {
   final d = DateTime.tryParse(iso)?.toLocal();
@@ -20,6 +21,9 @@ class VideoTile extends StatelessWidget {
   /// Thumbs up/down pressed (`up` or `down`). Null hides the thumbs.
   final void Function(String verdict)? onThumb;
 
+  /// "Doesn't match criteria" pressed. Null hides that button.
+  final VoidCallback? onNoMatch;
+
   const VideoTile({
     super.key,
     required this.video,
@@ -28,6 +32,7 @@ class VideoTile extends StatelessWidget {
     this.inQueue = false,
     this.playing = false,
     this.onThumb,
+    this.onNoMatch,
   });
 
   @override
@@ -92,19 +97,19 @@ class VideoTile extends StatelessWidget {
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 6,
-                      runSpacing: 2,
+                      runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (video.isShort) _badge('Short', kDangerRed),
-                        if (video.source == 'subscription') _badge('Sub', Colors.indigo),
-                        if (inQueue) _badge('Queued', kSuccessGreen),
-                        if (video.categoryLabel != null) _badge(video.categoryLabel!, kMutedGray),
+                        if (video.isShort) const AppBadge('Short', color: kDangerRed, icon: Icons.bolt),
+                        if (video.source == 'subscription') const AppBadge('Sub', color: Color(0xFF4F46E5), icon: Icons.subscriptions),
+                        if (inQueue) const AppBadge('Queued', color: kSuccessGreen, icon: Icons.queue_music),
+                        if (video.categoryLabel != null) AppBadge(video.categoryLabel!, color: badgeColorFor(video.categoryLabel!)),
                       ],
                     ),
                   ],
                 ),
               ),
-              if (onThumb != null) Thumbs(verdict: video.verdict, onPressed: onThumb!, size: 18),
+              if (onThumb != null) Thumbs(verdict: video.verdict, onPressed: onThumb!, size: 18, onNoMatch: onNoMatch),
               IconButton(
                 icon: const Icon(Icons.more_vert),
                 visualDensity: VisualDensity.compact,
@@ -117,13 +122,4 @@ class VideoTile extends StatelessWidget {
       ),
     );
   }
-
-  Widget _badge(String text, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(text, style: TextStyle(fontSize: 10, color: color)),
-      );
 }

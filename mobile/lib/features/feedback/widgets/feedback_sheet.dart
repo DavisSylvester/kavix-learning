@@ -54,6 +54,18 @@ Future<FeedbackResult?> giveFeedback(
       topicId: topicId, surface: surface, watchedSeconds: watchedSeconds);
 }
 
+/// "Doesn't match criteria": a dislike with the `no_match` reason, sent at once (no sheet). The server
+/// hides the video and has the AI work out why it was a mismatch, so it stops picking videos like it.
+Future<FeedbackResult?> markNoMatch(
+  BuildContext context,
+  WidgetRef ref,
+  PlayItem item, {
+  String? topicId,
+  String surface = 'mobile',
+}) =>
+    sendFeedback(context, ref, item, const FeedbackChoice(verdict: 'down', reasons: ['no_match']),
+        topicId: topicId, surface: surface);
+
 /// Sends a choice and applies it to the local video list.
 Future<FeedbackResult?> sendFeedback(
   BuildContext context,
@@ -86,7 +98,13 @@ Future<FeedbackResult?> sendFeedback(
       if (context.mounted) showMessage(context, 'Hidden: ${item.channelTitle ?? 'that channel'}');
     } else {
       videos.removeLocal(item.videoId);
-      if (context.mounted) showMessage(context, 'Hidden');
+      if (context.mounted) {
+        showMessage(
+            context,
+            r.reasons.contains('no_match')
+                ? "Got it: it doesn't match. The AI will steer away from videos like this."
+                : 'Hidden');
+      }
     }
   } else {
     videos.patchLocal(item.videoId, (v) => v.copyWith(verdict: r.verdict, reasons: r.reasons));

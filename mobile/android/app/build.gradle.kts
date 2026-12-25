@@ -34,8 +34,8 @@ android {
     defaultConfig {
         // Google Play package name: permanent once uploaded (ai.dsylvester.digest until the 2026-12-22 rename).
         applicationId = "ai.dsylvester.kavixlearning"
-        // auth0_flutter requires API 26+.
-        minSdk = maxOf(flutter.minSdkVersion, 26)
+        // Owner's choice 2026-12-25: Android 16 (API 36) and newer only.
+        minSdk = 36
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

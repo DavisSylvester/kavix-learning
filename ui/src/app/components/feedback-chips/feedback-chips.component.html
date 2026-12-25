@@ -22,6 +22,15 @@
       [title]="verdict() === 'down' ? 'You passed on this (click to undo)' : 'Not for me'"
       (click)="thumb('down')"
     >&#128078;</button>
+    <button
+      type="button"
+      class="thumb no-match"
+      [disabled]="busy()"
+      data-testid="no-match"
+      title="Doesn't match criteria: hide it and teach the AI to stop picking videos like this"
+      aria-label="Doesn't match criteria"
+      (click)="noMatch()"
+    >&#8856;</button>
   </div>
 
   @if (open(); as dir) {

@@ -15,11 +15,17 @@ class PlayerUiState {
   final bool playing;
   final String? error;
 
+  /// Whole seconds played in the current video, and its length (0 until known).
+  final int positionSeconds;
+  final int durationSeconds;
+
   const PlayerUiState({
     this.list = PlaybackList.empty,
     this.expanded = false,
     this.playing = false,
     this.error,
+    this.positionSeconds = 0,
+    this.durationSeconds = 0,
   });
 
   PlayItem? get current => list.current;
@@ -31,12 +37,16 @@ class PlayerUiState {
     bool? playing,
     String? error,
     bool clearError = false,
+    int? positionSeconds,
+    int? durationSeconds,
   }) =>
       PlayerUiState(
         list: list ?? this.list,
         expanded: expanded ?? this.expanded,
         playing: playing ?? this.playing,
         error: clearError ? null : (error ?? this.error),
+        positionSeconds: positionSeconds ?? this.positionSeconds,
+        durationSeconds: durationSeconds ?? this.durationSeconds,
       );
 }
 
@@ -165,17 +175,32 @@ class PlayerNotifier extends Notifier<PlayerUiState> {
       );
       _controller = c;
       _sub = c.stream.listen(_onValue);
-      _posSub = c.videoStateStream.listen((v) => _position = v.position.inMilliseconds / 1000);
+      _posSub = c.videoStateStream.listen(_onPosition);
     } else {
       existing.loadVideoById(videoId: item.videoId);
     }
     _position = 0;
     _duration = 0;
+    state = state.copyWith(positionSeconds: 0, durationSeconds: 0);
+  }
+
+  /// Tracks the play position; the UI only rebuilds when the whole second changes.
+  void _onPosition(YoutubeVideoState v) {
+    _position = v.position.inMilliseconds / 1000;
+    final whole = _position.floor();
+    if (whole != state.positionSeconds && state.active) {
+      state = state.copyWith(positionSeconds: whole);
+    }
   }
 
   void _onValue(YoutubePlayerValue v) {
     final secs = v.metaData.duration.inMilliseconds / 1000;
-    if (secs > 0) _duration = secs;
+    if (secs > 0) {
+      _duration = secs;
+      if (secs.round() != state.durationSeconds && state.active) {
+        state = state.copyWith(durationSeconds: secs.round());
+      }
+    }
     final prev = _lastState;
     _lastState = v.playerState;
 

@@ -6,6 +6,7 @@ export const VerdictSchema = Type.Union([Type.Literal('up'), Type.Literal('down'
 export type Verdict = Static<typeof VerdictSchema>;
 
 export const DislikeReasonSchema = Type.Union([
+  Type.Literal('no_match'),
   Type.Literal('off_topic'),
   Type.Literal('too_basic'),
   Type.Literal('too_advanced'),
@@ -55,7 +56,7 @@ export type Feedback = Static<typeof FeedbackSchema>;
 export const FeedbackInputSchema = Type.Object({
   videoId: Type.String({ minLength: 1, maxLength: 64 }),
   verdict: VerdictSchema,
-  reasons: Type.Optional(Type.Array(ReasonSchema, { maxItems: 11 })),
+  reasons: Type.Optional(Type.Array(ReasonSchema, { maxItems: 12 })),
   note: Type.Optional(Type.Union([Type.String({ maxLength: 2000 }), Type.Null()])),
   topicId: Type.Optional(Type.Union([Type.String({ maxLength: 64 }), Type.Null()])),
   surface: Type.Optional(FeedbackSurfaceSchema),

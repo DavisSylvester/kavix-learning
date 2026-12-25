@@ -2,6 +2,13 @@
 
 ## Where to pick up
 
+2026-12-25 (CST, later): search feedback is LIVE (OWNER_SUB set, deployed, ratings migrated). Android e2e + video
+work (`docs/android-e2e.md`; run on your own emulator, e.g. `Pixel_API_36` on port 5570, `ANDROID_SERIAL=emulator-5570`).
+Next: owner decisions on cloud email (EMAIL_FROM/EMAIL_TO), Firebase for push, and whether minSdk 36 ships to Play.
+Android e2e: `cd e2e && ANDROID_SERIAL=emulator-5570 npx playwright test android-mobile`.
+
+Earlier the same day:
+
 2026-12-25 (CST): AI-assisted search feedback (`docs/search-feedback-design.md`), all 6 phases built and merged
 (PRs #28–#33). To make it live in the cloud:
 1. Put `OWNER_SUB` (owner's Auth0 sub) in Secrets Manager `kavix-learning-app-prod`, deploy with CDK (adds the weekly

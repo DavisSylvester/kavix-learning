@@ -120,6 +120,8 @@ class _VideosScreenState extends ConsumerState<VideosScreen> {
                       ? clearFeedback(context, ref, item)
                       : giveFeedback(context, ref, item,
                           verdict: dir, topicId: ref.read(videoFilterProvider).topicId),
+                  onNoMatch: () => markNoMatch(context, ref, item,
+                      topicId: ref.read(videoFilterProvider).topicId),
                 );
               },
             ),

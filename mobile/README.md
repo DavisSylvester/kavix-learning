@@ -39,7 +39,7 @@ Cleartext HTTP is allowed only in debug/profile builds and only for `10.0.2.2`, 
 - Application type **Native**, Authorization Code + PKCE, no secret. Custom scheme `kavixlearning`.
 - Allowed Callback and Logout URL:
   `kavixlearning://auth-mgmt-it.us.auth0.com/android/ai.dsylvester.kavixlearning/callback`
-- `android/app/build.gradle.kts` sets `manifestPlaceholders` `auth0Domain` / `auth0Scheme`; `minSdk` is 26
+- `android/app/build.gradle.kts` sets `manifestPlaceholders` `auth0Domain` / `auth0Scheme`; `minSdk` is 36 (Android 16+, owner's choice 2026-12-25)
   (required by `auth0_flutter`).
 - Scopes `openid profile email offline_access` so the credentials manager can refresh silently. The Dio
   interceptor attaches `Authorization: Bearer <access token>`; on a 401 it forces one refresh and replays the

@@ -19,3 +19,10 @@ export function describeSuggestion(s: IQuerySuggestion): string {
 export function withoutPick(panel: ITuningPanel | null, videoId: string): ITuningPanel | null {
   return panel ? { ...panel, betterPicks: panel.betterPicks.filter((b) => b.videoId !== videoId) } : panel;
 }
+
+/** The notice after a verdict hid a video (or, with `channelTitle`, a whole channel). */
+export function hiddenNotice(reasons: readonly string[], channelTitle: string | null): string {
+  if (channelTitle !== null) return `Hidden: ${channelTitle}.`;
+  if (reasons.includes('no_match')) return "Got it: it doesn't match. The AI will steer away from videos like this.";
+  return 'Hidden.';
+}

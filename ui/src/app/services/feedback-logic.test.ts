@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { chipsFor, describeSuggestion, withoutPick } from './feedback-logic';
+import { chipsFor, describeSuggestion, hiddenNotice, withoutPick } from './feedback-logic';
 import type { IReasonInfo, ITuningPanel } from '../interfaces';
 
 const reasons: IReasonInfo[] = [
@@ -39,5 +39,17 @@ describe('describeSuggestion', () => {
     expect(describeSuggestion({ ...base, action: 'add', before: null, after: 'cnc build' })).toBe('Add the query “cnc build”');
     expect(describeSuggestion({ ...base, action: 'deactivate', before: 'news', after: null })).toBe('Turn off the query “news”');
     expect(describeSuggestion({ ...base, action: 'add_exclusion', before: 'extrusion', after: 'review' })).toContain('“extrusion -review”');
+  });
+});
+
+describe('hiddenNotice', () => {
+  it('names the channel for a channel hide', () => {
+    expect(hiddenNotice(['not_channel'], 'Acme')).toBe('Hidden: Acme.');
+  });
+  it("explains a doesn't-match hide", () => {
+    expect(hiddenNotice(['no_match'], null)).toContain("doesn't match");
+  });
+  it('falls back to Hidden.', () => {
+    expect(hiddenNotice(['already_seen'], null)).toBe('Hidden.');
   });
 });

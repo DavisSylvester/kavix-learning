@@ -253,6 +253,14 @@ class PlayerScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(state.error!, style: const TextStyle(color: kDangerRed)),
                 ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  formatPlayTime(state.positionSeconds, state.durationSeconds),
+                  key: const ValueKey('player-position'),
+                  style: const TextStyle(color: kMutedGray, fontFeatures: [FontFeature.tabularFigures()]),
+                ),
+              ),
             ],
           ),
         ),
@@ -265,7 +273,9 @@ class PlayerScreen extends ConsumerWidget {
               onPressed: state.list.hasPrevious ? notifier.previous : null,
             ),
             IconButton.filled(
+              key: const ValueKey('player-play-pause'),
               iconSize: 36,
+              tooltip: state.playing ? 'Pause' : 'Play',
               icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
               onPressed: notifier.togglePlay,
             ),
@@ -291,6 +301,12 @@ class PlayerScreen extends ConsumerWidget {
               onPressed: () => _thumb(context, ref, item, 'down'),
               icon: const Icon(Icons.thumb_down_alt_outlined),
               label: const Text('Not for me'),
+            ),
+            TextButton.icon(
+              key: const ValueKey('player-no-match'),
+              onPressed: () => _noMatch(context, ref, item),
+              icon: const Icon(Icons.do_not_disturb_alt_outlined),
+              label: const Text("Doesn't match"),
             ),
             TextButton.icon(
               onPressed: () => addToQueue(context, ref, item),
@@ -353,6 +369,17 @@ class PlayerScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// `1:05 / 12:30` (or just the position while the length is unknown).
+String formatPlayTime(int position, int duration) {
+  String f(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  return duration > 0 ? '${f(position)} / ${f(duration)}' : f(position);
+}
+
+Future<void> _noMatch(BuildContext context, WidgetRef ref, PlayItem item) async {
+  ref.read(playerProvider.notifier).markJudged(item.videoId);
+  await markNoMatch(context, ref, item, surface: 'player');
 }
 
 Future<void> _thumb(BuildContext context, WidgetRef ref, PlayItem item, String verdict) async {

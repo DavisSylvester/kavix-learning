@@ -1,5 +1,20 @@
 ## Open
 
+## Go-live and Android e2e (2026-12-25)
+
+- [X] `OWNER_SUB` set in Secrets Manager `kavix-learning-app-prod` (owner's Google sign-in `google-oauth2|113462336056896342775`) — read back by key, value matches
+- [X] Deployed with CDK twice on 2026-12-25 (search feedback, then no_match) — stack `kavix-learning-app-prod` OK, `/ready` 200, schedules `daily-digest` and `weekly-summary` exist
+- [X] Star ratings converted on Atlas — `migrate:ratings`: 2 ratings, 2 created, 0 skipped
+- [X] Android e2e `e2e/tests/android-mobile.spec.ts` — passes on emulator-5570 against the cloud (sign in, real playback past 0:05, Like, persisted after restart, Doesn't match hides)
+- [X] Video walkthrough via playwright-video (`e2e/ai/video-results/`, git-ignored) — recorder exit 0
+- [X] "Doesn't match criteria" (reason `no_match`) — server, mobile (tile + player), web; 100 API / 38 web / 51 mobile tests pass
+- [X] Button-style layered badges in the mobile app (`shared/widgets/app_badge.dart`) — checked on the emulator screen
+- [X] Android `minSdk` 36 (owner's choice) — APK badging shows `minSdkVersion:'36'`
+- [ ] Weekly / daily emails are off in the cloud — `EMAIL_FROM` / `EMAIL_TO` are empty in the CDK env; set them (with a Resend-verified sender) to send any email
+- [ ] Push notifications — owner creates the Firebase project + service account; then `FCM_SERVICE_ACCOUNT_JSON` and a rebuild
+- [ ] Play: minSdk 36 shuts out every phone below Android 16 — confirm with the owner before the next Play upload
+
+
 - [X] Connect YouTube in the cloud — Web OAuth client, connected 2026-12-21; cloud subscription run 878c856c succeeded (149 found, 31 emailed, ranker claude)
 - [ ] Click "Connect YouTube" on the web Subscriptions page (cloud and/or local) — owner; old yt-sub-digest token expired
 - [ ] Confirm the 05:00 CST daily digest cron ran in the cloud — check `/youtube-digest/api-prod` logs the morning after deploy

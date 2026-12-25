@@ -58,6 +58,13 @@ export class FeedbackChipsComponent {
     this.open.set(dir);
   }
 
+  /** "Doesn't match criteria": sent at once, no panel. The server hides it and the AI learns why. */
+  noMatch(): void {
+    if (this.busy()) return;
+    this.open.set(null);
+    this.submitted.emit({ verdict: 'down', reasons: ['no_match'], note: null, channelScope: 'global' });
+  }
+
   toggle(id: string): void {
     this.picked.update((s) => {
       const next = new Set(s);
