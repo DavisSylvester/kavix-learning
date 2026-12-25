@@ -123,5 +123,8 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 - Quota guard counts only the API-key search client (`quota_ledger`, Pacific day). The subscription run uses the OAuth
   client's project and is not counted.
 - Push needs no google-services.json: Firebase starts from dart-defines (`PushConfig`), so builds work without Firebase.
-- Trap: `firebase_messaging` 17 deprecates `getToken`/`onTokenRefresh`; use `register()` + `onRegistered`.
+- Trap: `firebase_messaging` 17 deprecates `getToken`/`onTokenRefresh` for `register()`/`onRegistered`, but `register()`
+  needs an opt-in (manifest/plist) and returns an installation ID, not the token FCM HTTP v1 `message.token` takes. We
+  keep the token API (with `// ignore: deprecated_member_use`). Sign-out unregisters the phone before Auth0 logout.
+- FCM: delete a device only on an explicit `UNREGISTERED` errorCode; a bare 404/INVALID_ARGUMENT can be a config error.
 

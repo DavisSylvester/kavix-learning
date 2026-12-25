@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { exportPKCS8, generateKeyPair, decodeJwt } from 'jose';
 import { startHarness, foundVideo, FakeTuner, type TestHarness } from './helpers.mjs';
-import { FcmPushSender } from '../push/fcm-push-sender.mjs';
+import { FcmPushSender, fcmErrorCode } from '../push/fcm-push-sender.mjs';
 import type { IPushMessage, IPushSender } from '../interfaces/index.mjs';
 
 const OWNER = 'auth0|push-owner';
@@ -38,19 +38,29 @@ describe('FcmPushSender', () => {
     const fakeFetch = async (url: string, init: RequestInit): Promise<Response> => {
       calls.push({ url, body: String(init.body), auth: new Headers(init.headers).get('authorization') });
       if (url.includes('oauth2')) return Response.json({ access_token: 'at-1', expires_in: 3600 });
-      if (url.includes('dead')) return new Response('{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}', { status: 404 });
+      const target = (JSON.parse(String(init.body)) as { message: { token: string } }).message.token;
+      if (target === 'dead-token') {
+        return new Response('{"error":{"status":"NOT_FOUND","details":[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError","errorCode":"UNREGISTERED"}]}}', { status: 404 });
+      }
+      if (target === 'bad-payload') return new Response('{"error":{"status":"INVALID_ARGUMENT","details":[{"errorCode":"INVALID_ARGUMENT"}]}}', { status: 400 });
+      if (target === 'no-details') return new Response('Not Found', { status: 404 });
       return Response.json({ name: 'projects/p/messages/1' });
     };
     const sender = new FcmPushSender(JSON.stringify({ project_id: 'proj-1', client_email: 'svc@proj-1.iam.gserviceaccount.com', private_key: pem }), fakeFetch);
     const msg: IPushMessage = { title: 'T', body: 'B', data: { kind: 'suggestions', topicId: 't1' } };
     expect(await sender.send(TOKEN_A, msg)).toBe('sent');
     expect(await sender.send(TOKEN_A, msg)).toBe('sent');
+    // Only an explicit UNREGISTERED marks a token dead; other errors are plain failures.
+    expect(await sender.send('dead-token', msg)).toBe('invalid');
+    expect(await sender.send('bad-payload', msg)).toBe('failed');
+    expect(await sender.send('no-details', msg)).toBe('failed');
 
     const tokenCalls = calls.filter((c) => c.url.includes('oauth2'));
     expect(tokenCalls.length).toBe(1);
     const assertion = new URLSearchParams(tokenCalls[0]?.body ?? '').get('assertion') ?? '';
     expect(decodeJwt(assertion)).toMatchObject({ iss: 'svc@proj-1.iam.gserviceaccount.com', scope: 'https://www.googleapis.com/auth/firebase.messaging' });
 
+    expect(fcmErrorCode('not json')).toBeNull();
     const send = calls.find((c) => c.url.includes('messages:send'));
     expect(send?.url).toBe('https://fcm.googleapis.com/v1/projects/proj-1/messages:send');
     expect(send?.auth).toBe('Bearer at-1');

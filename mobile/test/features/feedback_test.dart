@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kavix_learning/core/push/push_config.dart';
+import 'package:kavix_learning/core/push/push_service.dart';
 import 'package:kavix_learning/features/feedback/logic/early_exit.dart';
 import 'package:kavix_learning/features/feedback/models/feedback_result.dart';
 import 'package:kavix_learning/features/feedback/models/reason_info.dart';
@@ -100,6 +101,11 @@ void main() {
       expect(topicIdFromPushData({'kind': 'suggestions', 'topicId': 't1'}), 't1');
       expect(topicIdFromPushData({'kind': 'other'}), isNull);
       expect(topicIdFromPushData({'topicId': ''}), isNull);
+    });
+    test('a notification opens the topic with every other filter cleared', () {
+      final f = filterForTopic('t9');
+      expect(f.topicId, 't9');
+      expect(f.activeCount, 1);
     });
   });
 }

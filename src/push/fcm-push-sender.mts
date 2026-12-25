@@ -39,9 +39,11 @@ export class FcmPushSender implements IPushSender {
         }),
       });
       if (res.ok) return 'sent';
-      const text = await res.text();
-      if (res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(text)) return 'invalid';
-      logger.warn('FCM send failed', { status: res.status });
+      const code = fcmErrorCode(await res.text());
+      // Only an explicit UNREGISTERED proves the token is dead. A 404 or INVALID_ARGUMENT can also mean a
+      // wrong project or a rejected payload, and deleting the token then would lose a good registration.
+      if (code === 'UNREGISTERED') return 'invalid';
+      logger.warn('FCM send failed', { status: res.status, code });
       return 'failed';
     } catch (err: unknown) {
       logger.warn('FCM send error', { err: err instanceof Error ? err.message : String(err) });
@@ -87,5 +89,16 @@ export class FcmPushSender implements IPushSender {
       logger.warn('FCM_SERVICE_ACCOUNT_JSON is not valid JSON; push is off');
       return null;
     }
+  }
+}
+
+/** The `errorCode` from FCM's structured error details (google.firebase.fcm.v1.FcmError), if any. */
+export function fcmErrorCode(body: string): string | null {
+  try {
+    const parsed = JSON.parse(body) as { error?: { details?: { '@type'?: string; errorCode?: string }[] } };
+    const detail = parsed.error?.details?.find((d) => typeof d.errorCode === 'string');
+    return detail?.errorCode ?? null;
+  } catch {
+    return null;
   }
 }

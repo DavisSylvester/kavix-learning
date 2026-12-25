@@ -14,7 +14,8 @@ class KavixLearningApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Push follows the session: register after sign-in, unregister on sign-out.
+    // Push follows the session: register after sign-in. Sign-out unregisters inside
+    // AuthNotifier.signOut (before credentials are cleared); an expired session stops locally.
     ref.listen<AuthState>(authProvider, (prev, next) {
       final push = ref.read(pushServiceProvider);
       if (next.isSignedIn && !(prev?.isSignedIn ?? false)) {
