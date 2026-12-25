@@ -12,7 +12,34 @@ import 'package:kavix_learning/features/tuning/providers/tuning_provider.dart';
 import 'package:kavix_learning/shared/theme.dart';
 import 'package:kavix_learning/shared/widgets/common.dart';
 
-/// "Better picks" at the top of a topic's video list: videos a refined search found after a dislike.
+/// Tunes the topic now and starts the "tune this topic?" count again.
+Future<void> reviewAndTune(BuildContext context, WidgetRef ref, String topicId) async {
+  final api = ref.read(apiServiceProvider);
+  await runGuarded(context, () async {
+    await api.markTuningReviewed(topicId);
+    await api.tuneNow(topicId);
+  }, success: 'Topic tuned');
+  ref.invalidate(tuningPanelProvider(topicId));
+}
+
+/// Asks "Want me to tune this topic?" (after N dislikes) and tunes on yes.
+Future<void> askToTune(BuildContext context, WidgetRef ref, String topicId) async {
+  final yes = await confirmDialog(
+    context,
+    title: 'Tune this topic?',
+    message: "You've passed on a few videos here. Want me to tune this topic from your feedback?",
+    confirmLabel: 'Tune it',
+  );
+  if (!context.mounted) return;
+  if (yes) {
+    await reviewAndTune(context, ref, topicId);
+  } else {
+    await ref.read(apiServiceProvider).markTuningReviewed(topicId).catchError((Object _) => const TuningPanel(topicId: ''));
+  }
+}
+
+/// The topic's AI card at the top of its video list: tune prompt, what the AI learned,
+/// suggested query changes and "Better picks" (videos a refined search found after a dislike).
 class BetterPicksSection extends ConsumerWidget {
   final String topicId;
 
@@ -34,7 +61,7 @@ class BetterPicksSection extends ConsumerWidget {
               children: [
                 const Icon(Icons.auto_awesome, size: 18, color: kPrimaryRed),
                 const SizedBox(width: 6),
-                const Expanded(child: Text('Better picks', style: TextStyle(fontWeight: FontWeight.w600))),
+                const Expanded(child: Text('AI for this topic', style: TextStyle(fontWeight: FontWeight.w600))),
                 IconButton(
                   tooltip: 'Tune now',
                   icon: const Icon(Icons.tune),
@@ -53,13 +80,40 @@ class BetterPicksSection extends ConsumerWidget {
             panel.when(
               loading: () => const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator()),
               error: (e, _) => Text(describeError(e), style: const TextStyle(color: kDangerRed, fontSize: 12)),
-              data: (p) => p.betterPicks.isEmpty
-                  ? const Padding(
+              data: (p) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (p.tunePrompt)
+                    Container(
+                      key: const ValueKey('tune-prompt'),
+                      margin: const EdgeInsets.only(right: 8, bottom: 6),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: kPrimaryRed.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
+                      child: Row(children: [
+                        const Expanded(child: Text("You've passed on a few videos here. Tune this topic?", style: TextStyle(fontSize: 12))),
+                        TextButton(onPressed: () => reviewAndTune(context, ref, topicId), child: const Text('Tune it')),
+                      ]),
+                    ),
+                  if (p.profile != null && (p.profile!.wants.isNotEmpty || p.profile!.avoids.isNotEmpty)) ...[
+                    const _Sub('What the AI learned'),
+                    for (final w in p.profile!.wants) _Line('+ $w'),
+                    for (final a in p.profile!.avoids) _Line('− $a'),
+                  ],
+                  if (p.suggestions.isNotEmpty) ...[
+                    const _Sub('Suggested query changes'),
+                    for (final s in p.suggestions) _SuggestionRow(topicId: topicId, s: s, canDecide: p.canDecide),
+                  ],
+                  const _Sub('Better picks'),
+                  if (p.betterPicks.isEmpty)
+                    const Padding(
                       padding: EdgeInsets.only(right: 8, bottom: 4),
                       child: Text("Pass on a video with a thumbs-down and the AI searches again for ones you'd like more.",
                           style: TextStyle(fontSize: 12, color: kMutedGray)),
                     )
-                  : Column(children: [for (final pick in p.betterPicks) _PickRow(topicId: topicId, pick: pick)]),
+                  else
+                    for (final pick in p.betterPicks) _PickRow(topicId: topicId, pick: pick),
+                ],
+              ),
             ),
           ],
         ),
@@ -129,4 +183,57 @@ class _PickRow extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _Sub extends StatelessWidget {
+  final String text;
+  const _Sub(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      );
+}
+
+class _Line extends StatelessWidget {
+  final String text;
+  const _Line(this.text);
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: const TextStyle(fontSize: 12, color: kMutedGray));
+}
+
+class _SuggestionRow extends ConsumerWidget {
+  final String topicId;
+  final QuerySuggestion s;
+  final bool canDecide;
+
+  const _SuggestionRow({required this.topicId, required this.s, required this.canDecide});
+
+  Future<void> _decide(BuildContext context, WidgetRef ref, bool accept) async {
+    await runGuarded(context, () => ref.read(apiServiceProvider).decideSuggestion(s.id, accept: accept),
+        success: accept ? 'Query updated' : 'Suggestion rejected');
+    ref.invalidate(tuningPanelProvider(topicId));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+        padding: const EdgeInsets.only(right: 8, bottom: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.description, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            Text(s.rationale, style: const TextStyle(fontSize: 11, color: kMutedGray)),
+            if (canDecide)
+              Row(children: [
+                TextButton(onPressed: () => _decide(context, ref, true), child: const Text('Accept')),
+                TextButton(onPressed: () => _decide(context, ref, false), child: const Text('Reject')),
+              ])
+            else
+              const Text('Waiting for the topic owner.', style: TextStyle(fontSize: 11, color: kMutedGray)),
+          ],
+        ),
+      );
 }

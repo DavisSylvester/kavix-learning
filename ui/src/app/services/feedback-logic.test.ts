@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { chipsFor, withoutPick } from './feedback-logic';
+import { chipsFor, describeSuggestion, withoutPick } from './feedback-logic';
 import type { IReasonInfo, ITuningPanel } from '../interfaces';
 
 const reasons: IReasonInfo[] = [
@@ -23,9 +23,21 @@ describe('withoutPick', () => {
       firstSeenAt: '', isShort: false, defaultLanguage: 'en', source: 'topic', parentCategory: null, subCategory: null,
       score: 1, summary: null, reason: null, query: 'q', becauseOf: null, foundAt: '',
     });
-    const panel: ITuningPanel = { topicId: 't', profile: null, betterPicks: [pick('a'), pick('b')], refine: { refinesToday: 1, cap: 30, allowed: true, reason: null } };
+    const panel: ITuningPanel = {
+      topicId: 't', profile: null, betterPicks: [pick('a'), pick('b')], refine: { refinesToday: 1, cap: 30, allowed: true, reason: null },
+      suggestions: [], canDecide: true, tunePrompt: false, dislikesSinceReview: 0,
+    };
     expect(withoutPick(panel, 'a')?.betterPicks.map((b) => b.videoId)).toEqual(['b']);
     expect(withoutPick(panel, 'a')?.refine.cap).toBe(30);
     expect(withoutPick(null, 'a')).toBeNull();
+  });
+});
+
+describe('describeSuggestion', () => {
+  const base = { id: 's', topicId: 't', queryId: 'q', rationale: 'r', evidenceVideoIds: [], status: 'pending' as const, createdAt: '' };
+  it('says each change in plain words', () => {
+    expect(describeSuggestion({ ...base, action: 'add', before: null, after: 'cnc build' })).toBe('Add the query “cnc build”');
+    expect(describeSuggestion({ ...base, action: 'deactivate', before: 'news', after: null })).toBe('Turn off the query “news”');
+    expect(describeSuggestion({ ...base, action: 'add_exclusion', before: 'extrusion', after: 'review' })).toContain('“extrusion -review”');
   });
 });

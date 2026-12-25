@@ -99,7 +99,8 @@
 - [X] Phase 2 taste profile (Claude) and rerank — debounced tune job, topic_profiles, ranker taste block; 81 API tests
 - [X] Phase 2 merged with admin as PR #29 (`5d26e8e`), CI 6/6
 - [X] Phase 3 refine and Better picks (quota guard) — 85 API tests, UI 34, mobile 42
-- [ ] Phase 4 suggestions panel, approve/reject, tune prompt
+- [X] Phase 3 merged with admin as PR #30 (`816acb9`), CI 6/6
+- [X] Phase 4 suggestions panel, approve/reject, tune prompt — 89 API tests, UI 35, mobile 43
 - [ ] Phase 5 weekly email
 - [ ] Phase 6 push notifications (FCM) — needs a Firebase project from the owner
 

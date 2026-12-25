@@ -1,6 +1,6 @@
 <section class="ai-panel" data-testid="ai-panel" aria-label="AI picks for this topic">
   <header class="ai-head">
-    <h3 class="ai-title">Better picks</h3>
+    <h3 class="ai-title">AI for this topic</h3>
     <div class="ai-actions">
       @if (state.panel(); as p) {
         <small class="text-muted" [title]="p.refine.reason ?? ''">{{ p.refine.refinesToday }}/{{ p.refine.cap }} refined searches today</small>
@@ -19,7 +19,58 @@
     <div class="small text-muted" data-testid="picks-waiting">Looking for better picks… they appear in about two minutes.</div>
   }
 
+  @if (state.promptTune()) {
+    <div class="tune-prompt" role="status" data-testid="tune-prompt">
+      <span>You've passed on a few videos here. Want me to tune this topic?</span>
+      <span class="tune-prompt-actions">
+        <button type="button" class="btn btn-sm btn-primary" data-testid="tune-prompt-yes" (click)="state.acceptTunePrompt()">Tune this topic</button>
+        <button type="button" class="btn btn-sm btn-link" (click)="state.dismissTunePrompt()">Not now</button>
+      </span>
+    </div>
+  }
+
   @if (state.panel(); as p) {
+    @if (p.profile; as profile) {
+      <div class="learned" data-testid="ai-profile">
+        <h4 class="ai-sub">What the AI learned</h4>
+        <div class="learned-cols">
+          @if (profile.wants.length > 0) {
+            <div><span class="learned-label">You want</span>
+              <ul>@for (w of profile.wants; track w) { <li>{{ w }}</li> }</ul>
+            </div>
+          }
+          @if (profile.avoids.length > 0) {
+            <div><span class="learned-label">You skip</span>
+              <ul>@for (a of profile.avoids; track a) { <li>{{ a }}</li> }</ul>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (p.suggestions.length > 0) {
+      <div class="suggestions" data-testid="ai-suggestions">
+        <h4 class="ai-sub">Suggested query changes</h4>
+        <ul>
+          @for (s of p.suggestions; track s.id) {
+            <li class="suggestion">
+              <div class="suggestion-text">{{ describe(s) }}</div>
+              <div class="suggestion-why">{{ s.rationale }}</div>
+              @if (p.canDecide) {
+                <div class="suggestion-actions">
+                  <button type="button" class="btn btn-sm btn-success" [attr.data-testid]="'accept-' + s.id" [disabled]="state.deciding().has(s.id)" (click)="state.decide(s, true)">Accept</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="state.deciding().has(s.id)" (click)="state.decide(s, false)">Reject</button>
+                </div>
+              } @else {
+                <div class="suggestion-why">Waiting for the topic owner to review.</div>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    <h4 class="ai-sub">Better picks</h4>
     @if (p.betterPicks.length === 0) {
       <p class="small text-muted mb-0">Pass on a video with 👎 and the AI searches again for ones you'd like more.</p>
     } @else {

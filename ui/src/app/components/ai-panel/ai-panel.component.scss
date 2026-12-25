@@ -87,3 +87,68 @@
   gap: 0.5rem;
   margin-top: 0.25rem;
 }
+
+.ai-sub {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0.6rem 0 0.35rem;
+}
+
+.tune-prompt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.4rem;
+  background: var(--bs-primary-bg-subtle, #cfe2ff);
+  font-size: 0.85rem;
+}
+
+.learned-cols {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+
+  ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+}
+
+.learned-label {
+  font-weight: 600;
+  color: var(--bs-secondary-color, #6c757d);
+}
+
+.suggestions ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.suggestion {
+  border-left: 3px solid var(--bs-primary, #0d6efd);
+  padding-left: 0.5rem;
+}
+
+.suggestion-text {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.suggestion-why {
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color, #6c757d);
+}
+
+.suggestion-actions {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}

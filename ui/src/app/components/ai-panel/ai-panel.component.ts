@@ -1,9 +1,10 @@
 import { Component, effect, inject, input, output } from '@angular/core';
 import { TuningStateService } from '../../services/tuning-state.service';
 import { FeedbackChipsComponent, type IFeedbackChoice } from '../feedback-chips/feedback-chips.component';
-import type { IBetterPick, IReasonInfo } from '../../interfaces';
+import type { IBetterPick, IQuerySuggestion, IReasonInfo } from '../../interfaces';
+import { describeSuggestion } from '../../services/feedback-logic';
 
-/** The topic's AI panel: Better picks from refined searches (later: taste profile and query suggestions). */
+/** The topic's AI panel: tune prompt, what the AI learned, query suggestions and Better picks. */
 @Component({
   selector: 'app-ai-panel',
   standalone: true,
@@ -21,6 +22,10 @@ export class AiPanelComponent {
 
   constructor() {
     effect(() => this.state.open(this.topicId()));
+  }
+
+  describe(s: IQuerySuggestion): string {
+    return describeSuggestion(s);
   }
 
   feedback(pick: IBetterPick, choice: IFeedbackChoice): void {

@@ -43,6 +43,8 @@ export const EnvSchema = Type.Object({
   BETTER_PICKS_PER_REFINE: Type.Number({ default: 5 }),
   /** The YouTube Data API daily quota of the API-key project. */
   YOUTUBE_DAILY_QUOTA: Type.Number({ default: 10000 }),
+  /** Ask "Tune this topic?" after this many dislikes in a topic since the user last reviewed it. */
+  TUNE_PROMPT_AFTER: Type.Number({ default: 3 }),
 
   TELEGRAM_BOT_TOKEN: Type.String({ default: '' }),
   TELEGRAM_CHAT_ID: Type.String({ default: '' }),

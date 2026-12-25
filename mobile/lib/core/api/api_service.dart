@@ -198,6 +198,12 @@ class ApiService {
   Future<TuningPanel> tuneNow(String topicId) async =>
       TuningPanel.fromJson(await _obj(_dio.post<dynamic>('/topics/$topicId/tuning/run')));
 
+  Future<TuningPanel> markTuningReviewed(String topicId) async =>
+      TuningPanel.fromJson(await _obj(_dio.post<dynamic>('/topics/$topicId/tuning/reviewed')));
+
+  Future<void> decideSuggestion(String id, {required bool accept}) =>
+      _dio.post<dynamic>('/suggestions/$id/${accept ? 'accept' : 'reject'}');
+
   Future<void> dismissPick(String topicId, String videoId) =>
       _dio.post<dynamic>('/topics/$topicId/better-picks/$videoId/dismiss');
 

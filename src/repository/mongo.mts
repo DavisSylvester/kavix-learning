@@ -159,6 +159,24 @@ export type BetterPickDoc = {
   createdAt: Date;
   dismissedAt: Date | null;
 };
+/** A proposed change to a topic's saved queries, waiting for the owner. */
+export type QuerySuggestionDoc = {
+  _id: ObjectId;
+  topicId: string;
+  /** The user whose feedback led to it. */
+  userId: string;
+  action: 'add' | 'replace' | 'deactivate' | 'add_exclusion';
+  queryId: string | null;
+  /** The query text when the suggestion was made (null for add). */
+  before: string | null;
+  after: string | null;
+  rationale: string;
+  evidenceVideoIds: string[];
+  status: 'pending' | 'accepted' | 'rejected';
+  createdAt: Date;
+  decidedAt: Date | null;
+  decidedBy: string | null;
+};
 export type OAuthTokenDoc = { _id: string; refreshToken: string; scope: string; updatedAt: Date };
 
 export type Collections = {
@@ -177,6 +195,7 @@ export type Collections = {
   topicProfiles: Collection<TopicProfileDoc>;
   quotaLedger: Collection<QuotaLedgerDoc>;
   betterPicks: Collection<BetterPickDoc>;
+  querySuggestions: Collection<QuerySuggestionDoc>;
 };
 
 /** Owns the Mongo connection. Created once in the composition root and shared through DI. */
@@ -218,6 +237,7 @@ export class MongoDatabase {
       topicProfiles: db.collection<TopicProfileDoc>('topic_profiles'),
       quotaLedger: db.collection<QuotaLedgerDoc>('quota_ledger'),
       betterPicks: db.collection<BetterPickDoc>('better_picks'),
+      querySuggestions: db.collection<QuerySuggestionDoc>('query_suggestions'),
     };
   }
 
@@ -264,6 +284,7 @@ export class MongoDatabase {
       c.topicProfiles.createIndex({ topicId: 1 }),
       c.betterPicks.createIndex({ userId: 1, topicId: 1, videoId: 1 }, { unique: true }),
       c.betterPicks.createIndex({ userId: 1, topicId: 1, createdAt: -1 }),
+      c.querySuggestions.createIndex({ topicId: 1, status: 1, createdAt: -1 }),
     ]);
   }
 }

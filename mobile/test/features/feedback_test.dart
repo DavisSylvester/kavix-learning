@@ -72,4 +72,22 @@ void main() {
       expect(p.betterPicks, isEmpty);
     });
   });
+
+  group('query suggestions', () {
+    test('parse with the decide flag and describe themselves', () {
+      final p = TuningPanel.fromJson({
+        'topicId': 't',
+        'suggestions': [
+          {'id': 's1', 'action': 'add_exclusion', 'before': 'extrusion', 'after': 'review', 'rationale': 'Two review dislikes.'},
+          {'id': 's2', 'action': 'add', 'before': null, 'after': 'cnc build', 'rationale': 'r'},
+        ],
+        'canDecide': true,
+        'tunePrompt': true,
+      });
+      expect(p.canDecide, isTrue);
+      expect(p.tunePrompt, isTrue);
+      expect(p.suggestions.first.description, 'Exclude “review” from “extrusion”');
+      expect(p.suggestions.last.description, 'Add the query “cnc build”');
+    });
+  });
 }
