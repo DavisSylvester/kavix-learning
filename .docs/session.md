@@ -139,4 +139,10 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   job that sleeps until due (Lambda worker timeout is 15 min, the debounce is 2). The owner's profile goes into the
   ranker's user prompt (system prompt stays byte-stable for caching). `GET /v1/topics/:id/tuning`, `POST .../tuning/run`.
   Tuning is off when `RANKER_FALLBACK=none` (no Claude).
+- Phase 2 merged as PR #29. Phase 3 (`feature/search-feedback-p3`): `RefineService` runs on the tuning hook when the
+  newest verdict is a dislike; `QuotaGuard` + `quota_ledger` (Pacific day, units recorded by `YouTubeSearchClient`
+  through `IQuotaMeter`); `better_picks` per user+topic; panel and dismiss API; web `app-ai-panel` above the topic's
+  video list and mobile `BetterPicksSection` as the first list row; both reload ~150 s after a dislike.
+- Trap: the first refine test raced (hide added after the dislike while the stubbed-sleep tune ran in the background);
+  fixed by creating the hide first.
 

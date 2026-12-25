@@ -27,3 +27,6 @@ export type { IReasonInfo } from './i-reason-info.mjs';
 export type { ITunerInput } from './i-tuner-input.mjs';
 export type { ITopicTuner } from './i-topic-tuner.mjs';
 export type { ITuningDeps } from './i-tuning-deps.mjs';
+export type { IQuotaMeter } from './i-quota-meter.mjs';
+export type { ISearchOptions } from './i-search-options.mjs';
+export type { IRefineDeps } from './i-refine-deps.mjs';

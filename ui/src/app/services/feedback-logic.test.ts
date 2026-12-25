@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'bun:test';
+import { chipsFor, withoutPick } from './feedback-logic';
+import type { IReasonInfo, ITuningPanel } from '../interfaces';
+
+const reasons: IReasonInfo[] = [
+  { id: 'off_topic', label: 'Off-topic', verdict: 'down', group: 'content', scope: 'topic' },
+  { id: 'great_depth', label: 'Great depth', verdict: 'up', group: 'like', scope: 'topic' },
+  { id: 'not_channel', label: 'Not this channel', verdict: 'down', group: 'hard', scope: 'hard' },
+];
+
+describe('chipsFor', () => {
+  it('offers only the chips of the chosen direction, in order', () => {
+    expect(chipsFor(reasons, 'down').map((r) => r.id)).toEqual(['off_topic', 'not_channel']);
+    expect(chipsFor(reasons, 'up').map((r) => r.id)).toEqual(['great_depth']);
+    expect(chipsFor(reasons, null)).toEqual([]);
+  });
+});
+
+describe('withoutPick', () => {
+  it('removes one Better pick and keeps the rest of the panel', () => {
+    const pick = (id: string): ITuningPanel['betterPicks'][number] => ({
+      videoId: id, title: id, description: '', channelId: null, channelTitle: null, publishedAt: '', url: '', thumbnailUrl: null,
+      firstSeenAt: '', isShort: false, defaultLanguage: 'en', source: 'topic', parentCategory: null, subCategory: null,
+      score: 1, summary: null, reason: null, query: 'q', becauseOf: null, foundAt: '',
+    });
+    const panel: ITuningPanel = { topicId: 't', profile: null, betterPicks: [pick('a'), pick('b')], refine: { refinesToday: 1, cap: 30, allowed: true, reason: null } };
+    expect(withoutPick(panel, 'a')?.betterPicks.map((b) => b.videoId)).toEqual(['b']);
+    expect(withoutPick(panel, 'a')?.refine.cap).toBe(30);
+    expect(withoutPick(null, 'a')).toBeNull();
+  });
+});

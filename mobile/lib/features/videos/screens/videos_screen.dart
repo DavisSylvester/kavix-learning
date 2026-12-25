@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kavix_learning/features/player/models/play_item.dart';
 import 'package:kavix_learning/features/player/providers/player_provider.dart';
 import 'package:kavix_learning/features/queue/providers/queue_provider.dart';
+import 'package:kavix_learning/features/tuning/widgets/better_picks_section.dart';
 import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
 import 'package:kavix_learning/features/videos/widgets/filter_sheet.dart';
 import 'package:kavix_learning/features/videos/widgets/video_actions.dart';
@@ -80,8 +81,11 @@ class _VideosScreenState extends ConsumerState<VideosScreen> {
               controller: _scroll,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(top: 4, bottom: 16),
-              itemCount: state.videos.length + 1,
-              itemBuilder: (context, i) {
+              itemCount: state.videos.length + 1 + (filter.topicId != null ? 1 : 0),
+              itemBuilder: (context, index) {
+                final header = filter.topicId != null;
+                if (header && index == 0) return BetterPicksSection(topicId: filter.topicId!);
+                final i = header ? index - 1 : index;
                 if (i == state.videos.length) {
                   if (state.loadingMore) {
                     return const Padding(

@@ -93,11 +93,19 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
 - `GET /digest/latest` follows the caller's hides and taste order.
 
 ### Tuning (per caller, per topic)
-- `GET /topics/:id/tuning` → `{ topicId; profile: { wants: string[]; avoids: string[]; version; updatedAt } | null }` | 404.
+- `GET /topics/:id/tuning` → `{ topicId; profile: { wants: string[]; avoids: string[]; version; updatedAt } | null;
+  betterPicks: (Video & { score; summary; reason; query; becauseOf: { videoId; title } | null; foundAt })[];
+  refine: { refinesToday; cap; allowed; reason } }` | 404.
   The profile is written by Claude from the caller's recent verdicts on the topic, ~2 minutes after the last verdict
   (`TUNE_DEBOUNCE_MS`; verdicts in that window merge into one tune). The owner's profile goes into the ranker prompt of
   the shared topic runs.
 - `POST /topics/:id/tuning/run` → the updated panel | 404 — tune now, no wait.
+- `POST /topics/:id/better-picks/:videoId/dismiss` → `{ success: true }` | 404.
+- Refine: when the newest verdict in a tune is a dislike, the tuner's refined query runs once (1 page, ~101 units),
+  hides/judged/already-offered videos are dropped, the rest are ranked local-first with the taste, and the best
+  `BETTER_PICKS_PER_REFINE` (5) with relevance >= 5 become Better picks. Guard: at most `REFINE_DAILY_CAP` (30) refines
+  per Pacific day, and never into the daily runs' need (active queries x 200 + 1000) of `YOUTUBE_DAILY_QUOTA` (10000).
+  Units are counted per Pacific day in `quota_ledger` by the API-key search client.
 
 ### Runs and stats
 - `GET /runs?page&pageSize&topicId&status` → `{ data: Run[]; count: number; page: number; pageSize: number }`

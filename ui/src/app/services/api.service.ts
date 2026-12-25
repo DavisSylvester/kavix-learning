@@ -12,6 +12,7 @@ import type {
   IReasonInfo,
   IFeedbackInput,
   IFeedbackResult,
+  ITuningPanel,
   IRatingsResponse,
   IRun,
   IRunVideosResponse,
@@ -150,6 +151,22 @@ export class ApiService {
 
   public removeFeedback(videoId: string): Observable<ISuccess> {
     return this.http.delete<ISuccess>(`${this.base}/feedback/${encodeURIComponent(videoId)}`);
+  }
+
+  // ── Tuning (AI panel per topic) ─────────────────────────────────────────────
+  public getTuning(topicId: string): Observable<ITuningPanel> {
+    return this.http.get<ITuningPanel>(`${this.base}/topics/${encodeURIComponent(topicId)}/tuning`);
+  }
+
+  public tuneNow(topicId: string): Observable<ITuningPanel> {
+    return this.http.post<ITuningPanel>(`${this.base}/topics/${encodeURIComponent(topicId)}/tuning/run`, {});
+  }
+
+  public dismissPick(topicId: string, videoId: string): Observable<ISuccess> {
+    return this.http.post<ISuccess>(
+      `${this.base}/topics/${encodeURIComponent(topicId)}/better-picks/${encodeURIComponent(videoId)}/dismiss`,
+      {},
+    );
   }
 
   public getVideoRatings(videoId: string): Observable<IRatingsResponse> {

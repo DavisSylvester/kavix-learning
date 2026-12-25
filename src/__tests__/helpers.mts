@@ -5,7 +5,7 @@ import { MongoDatabase } from '../repository/mongo.mjs';
 import { buildContainer, type Container, type ContainerOverrides } from '../container.mjs';
 import { createApp } from '../api/app.mjs';
 import { JwksTokenVerifier, claimKey } from '../auth/jwks-token-verifier.mjs';
-import type { IDigestNotifier, IFoundVideo, IGoogleOAuth, IRankInput, ISubscription, ITopicTuner, ITunerInput, IVideoRanker, IVideoSearch, IYouTubeUserClient } from '../interfaces/index.mjs';
+import type { IDigestNotifier, IFoundVideo, IGoogleOAuth, IRankInput, ISearchOptions, ISubscription, ITopicTuner, ITunerInput, IVideoRanker, IVideoSearch, IYouTubeUserClient } from '../interfaces/index.mjs';
 import type { RankerName, RankResult, TuningResult } from '../types/index.mjs';
 
 export const ISSUER: string = 'https://test-tenant.example/';
@@ -32,10 +32,10 @@ export async function makeAuth(): Promise<{ verifier: JwksTokenVerifier; token: 
 export class FakeSearch implements IVideoSearch {
 
   public videos: IFoundVideo[] = [];
-  public calls: { queryText: string; publishedAfter: Date }[] = [];
+  public calls: { queryText: string; publishedAfter: Date; maxPages: number }[] = [];
 
-  public async search(queryText: string, publishedAfter: Date): Promise<IFoundVideo[]> {
-    this.calls.push({ queryText, publishedAfter });
+  public async search(queryText: string, publishedAfter: Date, options: ISearchOptions = {}): Promise<IFoundVideo[]> {
+    this.calls.push({ queryText, publishedAfter, maxPages: options.maxPages ?? 2 });
     return this.videos
       .filter((v) => new Date(v.publishedAt).getTime() >= publishedAfter.getTime())
       .map((v) => ({ ...v, queryText }));

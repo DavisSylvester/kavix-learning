@@ -37,6 +37,12 @@ export const EnvSchema = Type.Object({
   OWNER_SUB: Type.String({ default: '' }),
   /** Wait this long after a verdict before tuning the topic (more verdicts in the window merge into one tune). */
   TUNE_DEBOUNCE_MS: Type.Number({ default: 120000 }),
+  /** Most automatic refined searches per Pacific-time day (each costs ~101 YouTube units). */
+  REFINE_DAILY_CAP: Type.Number({ default: 30 }),
+  /** Better picks kept from each refined search. */
+  BETTER_PICKS_PER_REFINE: Type.Number({ default: 5 }),
+  /** The YouTube Data API daily quota of the API-key project. */
+  YOUTUBE_DAILY_QUOTA: Type.Number({ default: 10000 }),
 
   TELEGRAM_BOT_TOKEN: Type.String({ default: '' }),
   TELEGRAM_CHAT_ID: Type.String({ default: '' }),

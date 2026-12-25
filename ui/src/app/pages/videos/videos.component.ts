@@ -6,6 +6,7 @@ import { PUBLISHED_WITHIN_PRESETS, VideosStateService } from '../../services/vid
 import { QueueStateService } from '../../services/queue-state.service';
 import { QueuePanelComponent } from '../../components/queue-panel/queue-panel.component';
 import { FeedbackChipsComponent } from '../../components/feedback-chips/feedback-chips.component';
+import { AiPanelComponent } from '../../components/ai-panel/ai-panel.component';
 
 interface YTPlayerEvent {
   data: number;
@@ -23,7 +24,7 @@ type YTWindow = Window & {
 @Component({
   selector: 'app-videos',
   standalone: true,
-  imports: [FormsModule, DatePipe, QueuePanelComponent, FeedbackChipsComponent],
+  imports: [FormsModule, DatePipe, QueuePanelComponent, FeedbackChipsComponent, AiPanelComponent],
   templateUrl: './videos.component.html',
   styleUrl: './videos.component.scss',
 })

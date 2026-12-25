@@ -15,6 +15,10 @@
   </div>
 }
 
+@if (state.topicFilter(); as topicId) {
+  <app-ai-panel [topicId]="topicId" [reasons]="state.reasons()" (play)="state.openPlayer($event)" />
+}
+
 <!-- Filters -->
 <div class="row g-2 mb-3 align-items-center" data-testid="video-filters">
   <div class="col-auto d-flex align-items-center gap-2">
