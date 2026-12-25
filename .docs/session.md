@@ -145,4 +145,9 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
   video list and mobile `BetterPicksSection` as the first list row; both reload ~150 s after a dislike.
 - Trap: the first refine test raced (hide added after the dislike while the stubbed-sleep tune ran in the background);
   fixed by creating the hide first.
+- Phase 3 merged as PR #30. Phase 4 (`feature/search-feedback-p4`): `query_suggestions` (pending/accepted/rejected,
+  30-day memory of rejections), `SuggestionsService` (owner-only decide via `OWNER_SUB`, applies add/replace/deactivate/
+  add_exclusion through `TopicsService`), panel gains suggestions/canDecide/tunePrompt, `POST .../tuning/reviewed`,
+  feedback reply `tunePrompt` after 3 dislikes. Web AI panel shows the tune prompt, "What the AI learned" and the diffs;
+  mobile card the same plus a "Tune this topic?" dialog right after the third dislike.
 

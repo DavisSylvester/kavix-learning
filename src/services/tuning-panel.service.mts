@@ -1,4 +1,5 @@
-import type { TopicProfile, Video } from '../types/index.mjs';
+import type { QuerySuggestion, TopicProfile, Video } from '../types/index.mjs';
+import type { SuggestionsService } from '../tuning/suggestions.service.mjs';
 import type { TopicProfilesRepository } from '../repository/topic-profiles.repository.mjs';
 import type { TopicsRepository } from '../repository/topics.repository.mjs';
 import type { BetterPicksRepository } from '../repository/better-picks.repository.mjs';
@@ -26,6 +27,12 @@ export type TuningPanel = {
   betterPicks: BetterPick[];
   /** Today's refine budget. */
   refine: { refinesToday: number; cap: number; allowed: boolean; reason: string | null };
+  /** Pending query changes for the topic (shared by everyone; only the owner decides). */
+  suggestions: QuerySuggestion[];
+  canDecide: boolean;
+  /** The caller has passed on enough videos since their last review to be asked "Tune this topic?". */
+  tunePrompt: boolean;
+  dislikesSinceReview: number;
 };
 
 /** The "AI suggestions" panel of one topic, as the caller sees it. */
@@ -39,17 +46,25 @@ export class TuningPanelService {
     private readonly videos: VideosRepository,
     private readonly feedback: FeedbackRepository,
     private readonly guard: QuotaGuard,
+    private readonly suggestions: SuggestionsService,
+    private readonly tunePromptAfter: number,
   ) {}
 
   public async panel(userId: string, topicId: string): Promise<TuningPanel | null> {
     if (!(await this.topics.findById(topicId))) return null;
     const profile = await this.profiles.get(userId, topicId);
     const quota = await this.guard.status();
+    const state = await this.profiles.state(userId, topicId);
+    const dislikes = state?.dislikesSinceReview ?? 0;
     return {
       topicId,
       profile: profile && profile.version > 0 ? profile : null,
       betterPicks: await this.betterPicks(userId, topicId),
       refine: { refinesToday: quota.refines, cap: quota.cap, allowed: quota.allowed, reason: quota.reason },
+      suggestions: await this.suggestions.pendingForTopic(topicId),
+      canDecide: this.suggestions.canDecide(userId),
+      tunePrompt: dislikes >= this.tunePromptAfter,
+      dislikesSinceReview: dislikes,
     };
   }
 
@@ -57,6 +72,13 @@ export class TuningPanelService {
   public async tuneNow(userId: string, topicId: string): Promise<TuningPanel | null> {
     if (!(await this.topics.findById(topicId))) return null;
     await this.tuning.tuneNow(userId, topicId);
+    return this.panel(userId, topicId);
+  }
+
+  /** The caller opened the panel from the prompt: start counting again. */
+  public async markReviewed(userId: string, topicId: string): Promise<TuningPanel | null> {
+    if (!(await this.topics.findById(topicId))) return null;
+    await this.profiles.markReviewed(userId, topicId);
     return this.panel(userId, topicId);
   }
 

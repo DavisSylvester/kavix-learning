@@ -95,12 +95,20 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
 ### Tuning (per caller, per topic)
 - `GET /topics/:id/tuning` → `{ topicId; profile: { wants: string[]; avoids: string[]; version; updatedAt } | null;
   betterPicks: (Video & { score; summary; reason; query; becauseOf: { videoId; title } | null; foundAt })[];
-  refine: { refinesToday; cap; allowed; reason } }` | 404.
+  refine: { refinesToday; cap; allowed; reason }; suggestions: QuerySuggestion[]; canDecide: boolean;
+  tunePrompt: boolean; dislikesSinceReview: number }` | 404. `QuerySuggestion` = `{ id; topicId; userId; action:
+  'add'|'replace'|'deactivate'|'add_exclusion'; queryId; before; after; rationale; evidenceVideoIds; status; createdAt }`.
   The profile is written by Claude from the caller's recent verdicts on the topic, ~2 minutes after the last verdict
   (`TUNE_DEBOUNCE_MS`; verdicts in that window merge into one tune). The owner's profile goes into the ranker prompt of
   the shared topic runs.
 - `POST /topics/:id/tuning/run` → the updated panel | 404 — tune now, no wait.
 - `POST /topics/:id/better-picks/:videoId/dismiss` → `{ success: true }` | 404.
+- `POST /topics/:id/tuning/reviewed` → the panel — resets the caller's "Tune this topic?" count.
+- `POST /suggestions/:id/accept|reject` → `{ suggestion; topic }` | 403 (not the owner: `OWNER_SUB`; empty = anyone,
+  for local dev) | 404 | 409 (already decided, or the query is gone). Accept applies it: add a query, replace its text,
+  turn it off, or append ` -word`. A rejected idea isn't proposed again for 30 days; pending duplicates are skipped.
+- `POST /feedback` also returns `tunePrompt: true` on a dislike once the caller has `TUNE_PROMPT_AFTER` (3) dislikes in
+  the topic since their last review.
 - Refine: when the newest verdict in a tune is a dislike, the tuner's refined query runs once (1 page, ~101 units),
   hides/judged/already-offered videos are dropped, the rest are ranked local-first with the taste, and the best
   `BETTER_PICKS_PER_REFINE` (5) with relevance >= 5 become Better picks. Guard: at most `REFINE_DAILY_CAP` (30) refines

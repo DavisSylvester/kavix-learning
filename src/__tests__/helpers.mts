@@ -178,9 +178,9 @@ export type TestHarness = {
 };
 
 /** Starts an in-memory MongoDB, a container with fakes, and the HTTP app on a random port. */
-export async function startHarness(overrides: ContainerOverrides = {}): Promise<TestHarness> {
+export async function startHarness(overrides: ContainerOverrides = {}, envExtra: Record<string, string> = {}): Promise<TestHarness> {
   const mongod = await MongoMemoryServer.create();
-  const env = loadEnv({ NODE_ENV: 'test', MONGO_URI: mongod.getUri(), MONGO_DB: 'test', RATING_LINK_SECRET: 'test-secret-0123456789abcdef' }); // gitleaks:allow (test fixture, not a real secret)
+  const env = loadEnv({ NODE_ENV: 'test', MONGO_URI: mongod.getUri(), MONGO_DB: 'test', RATING_LINK_SECRET: 'test-secret-0123456789abcdef', ...envExtra }); // gitleaks:allow (test fixture, not a real secret)
   const mongo = new MongoDatabase(env.MONGO_URI, env.MONGO_DB);
   await mongo.connect();
   const { verifier, token } = await makeAuth();

@@ -294,7 +294,7 @@ export class VideosStateService {
     }).subscribe({
       next: (res): void => {
         this.markSaving(video.videoId, false);
-        this.tuningState.verdictSent(res.feedback.topicId, res.feedback.verdict);
+        this.tuningState.verdictSent(res.feedback.topicId, res.feedback.verdict, res.tunePrompt ?? false);
         if (res.hidden) {
           const hideChannel = res.feedback.reasons.includes('not_channel') && video.channelId !== null;
           this.videos.update((all) => all.filter((v) => v.videoId !== video.videoId && !(hideChannel && v.channelId === video.channelId)));

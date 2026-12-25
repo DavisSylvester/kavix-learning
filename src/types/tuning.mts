@@ -31,6 +31,22 @@ export const TuningResultSchema = Type.Object({
 });
 export type TuningResult = Static<typeof TuningResultSchema>;
 
+export const QuerySuggestionSchema = Type.Object({
+  id: Type.String(),
+  topicId: Type.String(),
+  userId: Type.String(),
+  action: SuggestionActionSchema,
+  queryId: Type.Union([Type.String(), Type.Null()]),
+  before: Type.Union([Type.String(), Type.Null()]),
+  after: Type.Union([Type.String(), Type.Null()]),
+  rationale: Type.String(),
+  evidenceVideoIds: Type.Array(Type.String()),
+  status: Type.Union([Type.Literal('pending'), Type.Literal('accepted'), Type.Literal('rejected')]),
+  createdAt: Type.String(),
+  decidedAt: Type.Union([Type.String(), Type.Null()]),
+});
+export type QuerySuggestion = Static<typeof QuerySuggestionSchema>;
+
 export const TopicProfileSchema = Type.Object({
   userId: Type.String(),
   topicId: Type.String(),

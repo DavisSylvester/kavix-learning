@@ -13,6 +13,7 @@ import type {
   IFeedbackInput,
   IFeedbackResult,
   ITuningPanel,
+  IQuerySuggestion,
   IRatingsResponse,
   IRun,
   IRunVideosResponse,
@@ -160,6 +161,17 @@ export class ApiService {
 
   public tuneNow(topicId: string): Observable<ITuningPanel> {
     return this.http.post<ITuningPanel>(`${this.base}/topics/${encodeURIComponent(topicId)}/tuning/run`, {});
+  }
+
+  public markTuningReviewed(topicId: string): Observable<ITuningPanel> {
+    return this.http.post<ITuningPanel>(`${this.base}/topics/${encodeURIComponent(topicId)}/tuning/reviewed`, {});
+  }
+
+  public decideSuggestion(id: string, accept: boolean): Observable<{ suggestion: IQuerySuggestion }> {
+    return this.http.post<{ suggestion: IQuerySuggestion }>(
+      `${this.base}/suggestions/${encodeURIComponent(id)}/${accept ? 'accept' : 'reject'}`,
+      {},
+    );
   }
 
   public dismissPick(topicId: string, videoId: string): Observable<ISuccess> {

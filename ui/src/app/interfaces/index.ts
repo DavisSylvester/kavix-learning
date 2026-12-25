@@ -16,6 +16,7 @@ export type { IFeedbackResult } from './feedback/i-feedback-result';
 export type { IBetterPick } from './tuning/i-better-pick';
 export type { ITopicProfile } from './tuning/i-topic-profile';
 export type { ITuningPanel } from './tuning/i-tuning-panel';
+export type { IQuerySuggestion, SuggestionAction } from './tuning/i-query-suggestion';
 export type { IRun, RunStatus, RunSource, RunRanker } from './runs/i-run';
 export type { IRunVideoDetail } from './runs/i-run-video-detail';
 export type { IRunsResponse } from './runs/i-runs-response';

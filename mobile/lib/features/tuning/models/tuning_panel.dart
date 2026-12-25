@@ -36,6 +36,34 @@ class TopicProfile {
 
 List<String> _strings(Object? v) => v is List ? v.map((e) => e.toString()).toList() : const [];
 
+/// A proposed change to a topic's saved queries.
+class QuerySuggestion {
+  final String id;
+  final String action;
+  final String? before;
+  final String? after;
+  final String rationale;
+
+  const QuerySuggestion({required this.id, required this.action, this.before, this.after, this.rationale = ''});
+
+  factory QuerySuggestion.fromJson(Map<String, dynamic> json) => QuerySuggestion(
+        id: asString(json['id']),
+        action: asString(json['action']),
+        before: asStringOrNull(json['before']),
+        after: asStringOrNull(json['after']),
+        rationale: asString(json['rationale']),
+      );
+
+  /// One plain sentence for the change.
+  String get description => switch (action) {
+        'add' => 'Add the query “${after ?? ''}”',
+        'replace' => 'Change “${before ?? ''}” to “${after ?? ''}”',
+        'deactivate' => 'Turn off the query “${before ?? ''}”',
+        'add_exclusion' => 'Exclude “${after ?? ''}” from “${before ?? ''}”',
+        _ => action,
+      };
+}
+
 /// `GET /v1/topics/:id/tuning`.
 class TuningPanel {
   final String topicId;
@@ -43,6 +71,9 @@ class TuningPanel {
   final List<BetterPick> betterPicks;
   final int refinesToday;
   final int refineCap;
+  final List<QuerySuggestion> suggestions;
+  final bool canDecide;
+  final bool tunePrompt;
 
   const TuningPanel({
     required this.topicId,
@@ -50,6 +81,9 @@ class TuningPanel {
     this.betterPicks = const [],
     this.refinesToday = 0,
     this.refineCap = 0,
+    this.suggestions = const [],
+    this.canDecide = false,
+    this.tunePrompt = false,
   });
 
   factory TuningPanel.fromJson(Map<String, dynamic> json) {
@@ -60,6 +94,9 @@ class TuningPanel {
       betterPicks: asMapList(json['betterPicks']).map(BetterPick.fromJson).toList(),
       refinesToday: asInt(refine['refinesToday']),
       refineCap: asInt(refine['cap']),
+      suggestions: asMapList(json['suggestions']).map(QuerySuggestion.fromJson).toList(),
+      canDecide: asBool(json['canDecide']),
+      tunePrompt: asBool(json['tunePrompt']),
     );
   }
 }

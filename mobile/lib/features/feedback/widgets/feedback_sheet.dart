@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kavix_learning/core/api/api_service.dart';
@@ -6,6 +8,7 @@ import 'package:kavix_learning/features/feedback/models/reason_info.dart';
 import 'package:kavix_learning/features/feedback/providers/reasons_provider.dart';
 import 'package:kavix_learning/features/player/models/play_item.dart';
 import 'package:kavix_learning/features/tuning/providers/tuning_provider.dart';
+import 'package:kavix_learning/features/tuning/widgets/better_picks_section.dart';
 import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
 import 'package:kavix_learning/shared/widgets/common.dart';
 
@@ -76,6 +79,7 @@ Future<FeedbackResult?> sendFeedback(
   final videos = ref.read(videosProvider.notifier);
   final tid = r.topicId;
   if (r.verdict == 'down' && tid != null) ref.read(picksRefreshProvider.notifier).dislikeSent(tid);
+  if (r.tunePrompt && tid != null && context.mounted) unawaited(askToTune(context, ref, tid));
   if (r.hidden) {
     if (r.reasons.contains('not_channel') && item.channelId != null) {
       videos.removeChannelLocal(item.channelId!);

@@ -6,6 +6,7 @@ import type { PreferencesRepository } from '../repository/preferences.repository
 import type { TopicRunnerService } from '../jobs/topic-runner.service.mjs';
 import type { TopicProfilesRepository } from '../repository/topic-profiles.repository.mjs';
 import type { BetterPicksRepository } from '../repository/better-picks.repository.mjs';
+import type { QuerySuggestionsRepository } from '../repository/query-suggestions.repository.mjs';
 
 export type TopicWithStats = Topic & { videoCount: number; lastRun: Run | null };
 
@@ -19,6 +20,7 @@ export class TopicsService {
     private readonly runner: TopicRunnerService,
     private readonly profiles: TopicProfilesRepository,
     private readonly picks: BetterPicksRepository,
+    private readonly suggestions: QuerySuggestionsRepository,
   ) {}
 
   public async list(): Promise<{ data: TopicWithStats[]; count: number }> {
@@ -50,7 +52,7 @@ export class TopicsService {
   public async delete(id: string): Promise<boolean> {
     const deleted = await this.topics.delete(id);
     if (!deleted) return false;
-    await Promise.all([this.runs.deleteForTopic(id), this.ratings.deleteForTopic(id), this.preferences.deleteForTopic(id), this.profiles.deleteForTopic(id), this.picks.deleteForTopic(id)]);
+    await Promise.all([this.runs.deleteForTopic(id), this.ratings.deleteForTopic(id), this.preferences.deleteForTopic(id), this.profiles.deleteForTopic(id), this.picks.deleteForTopic(id), this.suggestions.deleteForTopic(id)]);
     return true;
   }
 
