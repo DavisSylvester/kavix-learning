@@ -116,7 +116,12 @@ export class TopicRunnerService {
         .slice(0, RULE_SHORTLIST);
 
       const session = await ranking.startSession();
-      const hints: IRankingHints = { knownCategories: await videos.listCategories(), channelCategoryHints: {} };
+      const profile = this.deps.ownerSub ? await this.deps.profiles.get(this.deps.ownerSub, topic.id) : null;
+      const hints: IRankingHints = {
+        knownCategories: await videos.listCategories(),
+        channelCategoryHints: {},
+        ...(profile && profile.version > 0 ? { taste: { wants: profile.wants, avoids: profile.avoids } } : {}),
+      };
       const scored: { video: IFoundVideo; finalScore: number; summary: string; reason: string }[] = [];
 
       for (let i = 0; i < shortlist.length; i += RANK_BATCH) {

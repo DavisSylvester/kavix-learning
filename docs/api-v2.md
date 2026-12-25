@@ -92,6 +92,13 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
 - `DELETE /feedback/:videoId` → `{ success: true }` | 404 — takes the verdict back and un-hides.
 - `GET /digest/latest` follows the caller's hides and taste order.
 
+### Tuning (per caller, per topic)
+- `GET /topics/:id/tuning` → `{ topicId; profile: { wants: string[]; avoids: string[]; version; updatedAt } | null }` | 404.
+  The profile is written by Claude from the caller's recent verdicts on the topic, ~2 minutes after the last verdict
+  (`TUNE_DEBOUNCE_MS`; verdicts in that window merge into one tune). The owner's profile goes into the ranker prompt of
+  the shared topic runs.
+- `POST /topics/:id/tuning/run` → the updated panel | 404 — tune now, no wait.
+
 ### Runs and stats
 - `GET /runs?page&pageSize&topicId&status` → `{ data: Run[]; count: number; page: number; pageSize: number }`
 - `GET /runs/:id` → `Run` | 404

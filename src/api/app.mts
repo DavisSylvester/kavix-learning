@@ -8,6 +8,7 @@ import { workerRoutes } from './routes/worker.routes.mjs';
 import { topicsRoutes } from './routes/topics.routes.mjs';
 import { videosRoutes } from './routes/videos.routes.mjs';
 import { feedbackRoutes } from './routes/feedback.routes.mjs';
+import { tuningRoutes } from './routes/tuning.routes.mjs';
 import { runsRoutes } from './routes/runs.routes.mjs';
 import { queueRoutes } from './routes/queue.routes.mjs';
 import { blocksRoutes } from './routes/blocks.routes.mjs';
@@ -24,6 +25,7 @@ export function createApp(c: Container) {
     .use(topicsRoutes(c.topics, c.verifier))
     .use(videosRoutes(c.videos, c.ratings, c.feedback, c.verifier))
     .use(feedbackRoutes(c.feedback, c.verifier))
+    .use(tuningRoutes(c.tuningPanel, c.verifier))
     .use(runsRoutes(c.runs, c.stats, c.verifier))
     .use(queueRoutes(c.queue, c.verifier))
     .use(blocksRoutes(c.blocks, c.verifier))

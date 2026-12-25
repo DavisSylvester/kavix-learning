@@ -5,8 +5,8 @@ import { MongoDatabase } from '../repository/mongo.mjs';
 import { buildContainer, type Container, type ContainerOverrides } from '../container.mjs';
 import { createApp } from '../api/app.mjs';
 import { JwksTokenVerifier, claimKey } from '../auth/jwks-token-verifier.mjs';
-import type { IDigestNotifier, IFoundVideo, IGoogleOAuth, IRankInput, ISubscription, IVideoRanker, IVideoSearch, IYouTubeUserClient } from '../interfaces/index.mjs';
-import type { RankerName, RankResult } from '../types/index.mjs';
+import type { IDigestNotifier, IFoundVideo, IGoogleOAuth, IRankInput, ISubscription, ITopicTuner, ITunerInput, IVideoRanker, IVideoSearch, IYouTubeUserClient } from '../interfaces/index.mjs';
+import type { RankerName, RankResult, TuningResult } from '../types/index.mjs';
 
 export const ISSUER: string = 'https://test-tenant.example/';
 export const AUDIENCE: string = 'https://api.youtube-digest.local';
@@ -119,6 +119,23 @@ export class FakeGoogleOAuth implements IGoogleOAuth {
   }
 }
 
+/** Topic tuner stand-in: returns `result` (or null) and records every input. */
+export class FakeTuner implements ITopicTuner {
+
+  public inputs: ITunerInput[] = [];
+  public result: TuningResult | null = {
+    wants: ['Hands-on builds'],
+    avoids: ['Beginner overviews'],
+    refinedQuery: 'aluminum extrusion cnc build -review',
+    suggestions: [],
+  };
+
+  public async tune(input: ITunerInput): Promise<TuningResult | null> {
+    this.inputs.push(input);
+    return this.result;
+  }
+}
+
 /** Collects what would have been sent (email, Telegram). */
 export class RecordingNotifier implements IDigestNotifier {
 
@@ -173,7 +190,7 @@ export async function startHarness(overrides: ContainerOverrides = {}): Promise<
   const youtube = new FakeYouTubeClient();
   const notifier = new RecordingNotifier();
   const container = buildContainer(env, {
-    mongo, verifier, search, localRanker: local, fallbackRanker: claude, notifiers: [notifier], youtubeClient: youtube, googleOAuth: new FakeGoogleOAuth(), ...overrides,
+    mongo, verifier, search, localRanker: local, fallbackRanker: claude, notifiers: [notifier], youtubeClient: youtube, googleOAuth: new FakeGoogleOAuth(), tuner: null, ...overrides,
   });
   const app = createApp(container).listen(0);
   const base = `http://localhost:${app.server?.port ?? 0}`;

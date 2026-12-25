@@ -95,7 +95,8 @@
 
 - [X] Phase 1 feedback capture — backend 76 tests, UI build + 32 tests, flutter analyze clean + 40 tests
 - [ ] Set `OWNER_SUB` (owner's Auth0 sub) in the app secret, then run `bun run migrate:ratings` against Atlas — needed for the owner's taste in shared runs and for email thumbs
-- [ ] Phase 2 taste profile (Claude) and rerank
+- [X] Phase 1 merged with admin as PR #28 (`f7b0c34`), CI 6/6 green
+- [X] Phase 2 taste profile (Claude) and rerank — debounced tune job, topic_profiles, ranker taste block; 81 API tests
 - [ ] Phase 3 refine and Better picks (quota guard)
 - [ ] Phase 4 suggestions panel, approve/reject, tune prompt
 - [ ] Phase 5 weekly email

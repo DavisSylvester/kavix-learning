@@ -19,9 +19,18 @@ export const DailyJobSchema = Type.Object({
   type: Type.Literal('daily'),
 });
 
-export const JobSchema = Type.Union([TopicJobSchema, SubscriptionJobSchema, DailyJobSchema]);
+/** A debounced topic tune after a verdict (runs only if `generation` is still the newest). */
+export const TuneJobSchema = Type.Object({
+  type: Type.Literal('tune'),
+  userId: Type.String({ minLength: 1 }),
+  topicId: Type.String({ minLength: 1 }),
+  generation: Type.Integer({ minimum: 1 }),
+});
+
+export const JobSchema = Type.Union([TopicJobSchema, SubscriptionJobSchema, DailyJobSchema, TuneJobSchema]);
 
 export type TopicJob = Static<typeof TopicJobSchema>;
 export type SubscriptionJob = Static<typeof SubscriptionJobSchema>;
 export type DailyJob = Static<typeof DailyJobSchema>;
+export type TuneJob = Static<typeof TuneJobSchema>;
 export type Job = Static<typeof JobSchema>;
