@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#5b3fe6</color>
+    <!-- Brand violet for the push notification tint (matches kBrandViolet in lib/shared/theme.dart). -->
+    <color name="kavix_violet">#5B3FE6</color>
 </resources>

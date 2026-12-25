@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar notification icon: the Kavix "K" with its play arrow, white on transparent (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M150,116 h28 a18,18 0 0 1 18,18 v244 a18,18 0 0 1 -18,18 h-28 a18,18 0 0 1 -18,-18 v-244 a18,18 0 0 1 18,-18 z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M212,256 L340,128 L388,128 L270,256 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M262,286 L388,384 L340,384 L232,300 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M300,214 L392,256 L300,298 Z" />
+</vector>
