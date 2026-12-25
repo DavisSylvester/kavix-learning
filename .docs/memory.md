@@ -136,3 +136,5 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 - Android minSdk is 36 by the owner's choice (2026-12-25); Play will only offer the app to Android 16+.
 - Cloud emails are off: CDK sets `EMAIL_FROM`/`EMAIL_TO` to ''. The weekly summary and digest emails need both (and a Resend-verified sender).
 - Emulators on this PC are shared with other sessions (5554 Pixel_9_API_36, 5580 CT_Messages_Test). Use an own AVD/port for long runs; see docs/android-e2e.md.
+- Play release order (owner's choice 2026-12-25): 1.0.1 (2) stays in Production review untouched; 1.0.2 (3) (push, glass, minSdk 36) is uploaded only after it clears. Changing a release that is in review restarts the review.
+- The Play "urgent issue with your payments account" notice is the Davaco, LP payments profile asking for tax-verification documents (Payments profile → Update tax info). Owner-only; it does not affect publishing a free app.
