@@ -52,6 +52,7 @@ describe('weekly summary', () => {
     expect(summary?.html).toContain('Exclude');
     expect(summary?.html).toContain(`/videos?topicId=${topic.id}`);
     expect(summary?.text).toContain('Weekly topic: 1 liked, 2 passed on');
+    expect(summary?.text).toContain(`/videos?topicId=${topic.id}`);
 
     expect(await h.container.weekly.send()).toBe(true);
     expect(h.notifier.sent.at(-1)?.subject).toBe('Kavix Learning weekly: 1 query change to review');

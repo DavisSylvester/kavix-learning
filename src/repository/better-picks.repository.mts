@@ -36,11 +36,11 @@ export class BetterPicksRepository {
     });
   }
 
-  /** Picks created at or after a time, per topic (any user). */
-  public async countSinceByTopic(from: Date): Promise<Map<string, number>> {
+  /** One user's picks created at or after a time, per topic. */
+  public async countSinceByTopic(userId: string, from: Date): Promise<Map<string, number>> {
     return guard('betterPicks.countSinceByTopic', async () => {
       const rows = await this.mongo.collections.betterPicks
-        .aggregate<{ _id: string; n: number }>([{ $match: { createdAt: { $gte: from } } }, { $group: { _id: '$topicId', n: { $sum: 1 } } }])
+        .aggregate<{ _id: string; n: number }>([{ $match: { userId, createdAt: { $gte: from } } }, { $group: { _id: '$topicId', n: { $sum: 1 } } }])
         .toArray();
       return new Map(rows.map((r) => [r._id, r.n]));
     });

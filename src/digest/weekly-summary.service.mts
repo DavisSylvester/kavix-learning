@@ -35,7 +35,8 @@ export class WeeklySummaryService {
       this.deps.feedback.since(since),
       this.deps.topics.list(),
       this.deps.suggestions.pendingAll(),
-      this.deps.picks.countSinceByTopic(since),
+      // The owner reads the summary, so count only the picks the owner can see.
+      this.deps.ownerSub ? this.deps.picks.countSinceByTopic(this.deps.ownerSub, since) : Promise.resolve(new Map<string, number>()),
       this.deps.ownerSub ? this.deps.profiles.listForUser(this.deps.ownerSub) : Promise.resolve([]),
     ]);
     const label = new Map(REASONS.map((r) => [r.id as string, r.label]));
@@ -70,6 +71,10 @@ export class WeeklySummaryService {
     return { subject, html: this.html(rows, subject), text: this.text(rows, subject), topics: rows, pendingTotal };
   }
 
+  private topicLink(topicId: string): string {
+    return `${this.deps.webBaseUrl.replace(/\/$/, '')}/videos?topicId=${encodeURIComponent(topicId)}`;
+  }
+
   /** Builds and sends the summary. Returns false when there was nothing to report. */
   public async send(): Promise<boolean> {
     const summary = await this.build();
@@ -89,7 +94,7 @@ export class WeeklySummaryService {
   }
 
   private html(rows: TopicWeek[], subject: string): string {
-    const link = (topicId: string): string => `${this.deps.webBaseUrl.replace(/\/$/, '')}/videos?topicId=${encodeURIComponent(topicId)}`;
+    const link = (topicId: string): string => this.topicLink(topicId);
     const list = (items: string[]): string => (items.length > 0 ? `<ul style="margin:4px 0 8px;padding-left:18px;">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '');
     const body = rows.map((r) => `
 <h2 style="margin:24px 0 4px;font-size:18px;"><a href="${esc(link(r.topicId))}" style="color:#222;">${esc(r.topicName)}</a></h2>
@@ -112,6 +117,8 @@ ${r.pending.length > 0 ? `<p style="margin:8px 0 0;"><b>Waiting for your review<
       for (const w of r.wants) lines.push(`  + ${w}`);
       for (const a of r.avoids) lines.push(`  - ${a}`);
       for (const p of r.pending) lines.push(`  Review: ${p.description} (${p.rationale})`);
+      // Telegram and plain-text email only get this version, so it carries the link too.
+      lines.push(`  ${this.topicLink(r.topicId)}`);
       lines.push('');
     }
     return lines.join('\n').trim();
