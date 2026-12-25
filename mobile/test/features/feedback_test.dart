@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kavix_learning/features/feedback/logic/early_exit.dart';
 import 'package:kavix_learning/features/feedback/models/feedback_result.dart';
 import 'package:kavix_learning/features/feedback/models/reason_info.dart';
+import 'package:kavix_learning/features/tuning/models/tuning_panel.dart';
 import 'package:kavix_learning/features/videos/models/video.dart';
 
 void main() {
@@ -45,6 +46,30 @@ void main() {
       final cleared = v.copyWith(clearVerdict: true);
       expect(cleared.verdict, isNull);
       expect(cleared.reasons, isEmpty);
+    });
+  });
+
+  group('tuning panel', () {
+    test('parses profile, Better picks and the refine budget', () {
+      final p = TuningPanel.fromJson({
+        'topicId': 't1',
+        'profile': {'wants': ['Builds'], 'avoids': ['Intros']},
+        'betterPicks': [
+          {'videoId': 'v9', 'title': 'Router build', 'query': 'q', 'summary': 's', 'becauseOf': {'videoId': 'v1', 'title': 'Intro video'}},
+        ],
+        'refine': {'refinesToday': 3, 'cap': 30, 'allowed': true},
+      });
+      expect(p.profile?.wants, ['Builds']);
+      expect(p.betterPicks.single.video.videoId, 'v9');
+      expect(p.betterPicks.single.becauseOfTitle, 'Intro video');
+      expect(p.refinesToday, 3);
+      expect(p.refineCap, 30);
+    });
+
+    test('a panel without a profile or picks parses empty', () {
+      final p = TuningPanel.fromJson({'topicId': 't1', 'profile': null, 'betterPicks': [], 'refine': {}});
+      expect(p.profile, isNull);
+      expect(p.betterPicks, isEmpty);
     });
   });
 }

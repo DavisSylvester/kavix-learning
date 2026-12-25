@@ -142,6 +142,23 @@ export type TopicProfileDoc = {
   dislikesSinceReview: number;
   lastReviewAt: Date | null;
 };
+/** YouTube Data API units used by the API-key client on one Pacific-time day (the quota resets at midnight PT). */
+export type QuotaLedgerDoc = { _id: string; used: number; refines: number; updatedAt: Date };
+/** A video found by a refined search, shown in the topic's "Better picks" section. */
+export type BetterPickDoc = {
+  _id?: ObjectId;
+  userId: string;
+  topicId: string;
+  videoId: string;
+  refineId: string;
+  query: string;
+  becauseOfVideoId: string | null;
+  score: number;
+  summary: string | null;
+  reason: string | null;
+  createdAt: Date;
+  dismissedAt: Date | null;
+};
 export type OAuthTokenDoc = { _id: string; refreshToken: string; scope: string; updatedAt: Date };
 
 export type Collections = {
@@ -158,6 +175,8 @@ export type Collections = {
   feedback: Collection<FeedbackDoc>;
   tasteRules: Collection<TasteRuleDoc>;
   topicProfiles: Collection<TopicProfileDoc>;
+  quotaLedger: Collection<QuotaLedgerDoc>;
+  betterPicks: Collection<BetterPickDoc>;
 };
 
 /** Owns the Mongo connection. Created once in the composition root and shared through DI. */
@@ -197,6 +216,8 @@ export class MongoDatabase {
       feedback: db.collection<FeedbackDoc>('feedback'),
       tasteRules: db.collection<TasteRuleDoc>('taste_rules'),
       topicProfiles: db.collection<TopicProfileDoc>('topic_profiles'),
+      quotaLedger: db.collection<QuotaLedgerDoc>('quota_ledger'),
+      betterPicks: db.collection<BetterPickDoc>('better_picks'),
     };
   }
 
@@ -241,6 +262,8 @@ export class MongoDatabase {
       c.feedback.createIndex({ topicId: 1, createdAt: -1 }),
       c.tasteRules.createIndex({ userId: 1, scope: 1, kind: 1, key: 1 }, { unique: true }),
       c.topicProfiles.createIndex({ topicId: 1 }),
+      c.betterPicks.createIndex({ userId: 1, topicId: 1, videoId: 1 }, { unique: true }),
+      c.betterPicks.createIndex({ userId: 1, topicId: 1, createdAt: -1 }),
     ]);
   }
 }

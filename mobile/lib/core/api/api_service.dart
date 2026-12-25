@@ -11,6 +11,7 @@ import 'package:kavix_learning/features/queue/models/queue_item.dart';
 import 'package:kavix_learning/features/runs/models/run.dart';
 import 'package:kavix_learning/features/subscriptions/models/subscription_status.dart';
 import 'package:kavix_learning/features/topics/models/topic.dart';
+import 'package:kavix_learning/features/tuning/models/tuning_panel.dart';
 import 'package:kavix_learning/features/videos/models/video.dart';
 import 'package:kavix_learning/features/videos/models/video_filter.dart';
 
@@ -188,6 +189,17 @@ class ApiService {
 
   Future<void> removeFeedback(String videoId) =>
       _dio.delete<dynamic>('/feedback/$videoId');
+
+  // Tuning (AI panel per topic) ------------------------------------------
+
+  Future<TuningPanel> getTuning(String topicId) async =>
+      TuningPanel.fromJson(await _obj(_dio.get<dynamic>('/topics/$topicId/tuning')));
+
+  Future<TuningPanel> tuneNow(String topicId) async =>
+      TuningPanel.fromJson(await _obj(_dio.post<dynamic>('/topics/$topicId/tuning/run')));
+
+  Future<void> dismissPick(String topicId, String videoId) =>
+      _dio.post<dynamic>('/topics/$topicId/better-picks/$videoId/dismiss');
 
   // Runs & stats --------------------------------------------------------
 

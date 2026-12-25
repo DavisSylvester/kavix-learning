@@ -1,6 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { IReasonInfo, Verdict } from '../../interfaces';
+import { chipsFor } from '../../services/feedback-logic';
 
 /** What the user chose; the parent adds the video and topic and sends it. */
 export interface IFeedbackChoice {
@@ -37,10 +38,7 @@ export class FeedbackChipsComponent {
   readonly note = signal<string>('');
   readonly channelScope = signal<'topic' | 'global'>('global');
 
-  readonly chips = computed<IReasonInfo[]>(() => {
-    const dir = this.open();
-    return dir ? this.reasons().filter((r) => r.verdict === dir) : [];
-  });
+  readonly chips = computed<IReasonInfo[]>(() => chipsFor(this.reasons(), this.open()));
 
   readonly blocksChannel = computed<boolean>(() => this.picked().has('not_channel'));
 

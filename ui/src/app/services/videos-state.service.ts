@@ -1,6 +1,7 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { ApiService } from './api.service';
 import { QueueStateService } from './queue-state.service';
+import { TuningStateService } from './tuning-state.service';
 import { describeHttpError } from './http-error';
 import type { IFeedbackChoice } from '../components/feedback-chips/feedback-chips.component';
 import type {
@@ -27,6 +28,7 @@ export const PUBLISHED_WITHIN_PRESETS: readonly { label: string; value: string }
 export class VideosStateService {
   private readonly api: ApiService = inject(ApiService);
   private readonly queueState: QueueStateService = inject(QueueStateService);
+  private readonly tuningState: TuningStateService = inject(TuningStateService);
 
   readonly videos = signal<IVideoWithRating[]>([]);
   readonly total = signal<number>(0);
@@ -292,6 +294,7 @@ export class VideosStateService {
     }).subscribe({
       next: (res): void => {
         this.markSaving(video.videoId, false);
+        this.tuningState.verdictSent(res.feedback.topicId, res.feedback.verdict);
         if (res.hidden) {
           const hideChannel = res.feedback.reasons.includes('not_channel') && video.channelId !== null;
           this.videos.update((all) => all.filter((v) => v.videoId !== video.videoId && !(hideChannel && v.channelId === video.channelId)));

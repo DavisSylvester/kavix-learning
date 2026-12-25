@@ -97,7 +97,8 @@
 - [ ] Set `OWNER_SUB` (owner's Auth0 sub) in the app secret, then run `bun run migrate:ratings` against Atlas — needed for the owner's taste in shared runs and for email thumbs
 - [X] Phase 1 merged with admin as PR #28 (`f7b0c34`), CI 6/6 green
 - [X] Phase 2 taste profile (Claude) and rerank — debounced tune job, topic_profiles, ranker taste block; 81 API tests
-- [ ] Phase 3 refine and Better picks (quota guard)
+- [X] Phase 2 merged with admin as PR #29 (`5d26e8e`), CI 6/6
+- [X] Phase 3 refine and Better picks (quota guard) — 85 API tests, UI 34, mobile 42
 - [ ] Phase 4 suggestions panel, approve/reject, tune prompt
 - [ ] Phase 5 weekly email
 - [ ] Phase 6 push notifications (FCM) — needs a Firebase project from the owner

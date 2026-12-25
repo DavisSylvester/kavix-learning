@@ -5,6 +5,7 @@ import 'package:kavix_learning/features/feedback/models/feedback_result.dart';
 import 'package:kavix_learning/features/feedback/models/reason_info.dart';
 import 'package:kavix_learning/features/feedback/providers/reasons_provider.dart';
 import 'package:kavix_learning/features/player/models/play_item.dart';
+import 'package:kavix_learning/features/tuning/providers/tuning_provider.dart';
 import 'package:kavix_learning/features/videos/providers/videos_provider.dart';
 import 'package:kavix_learning/shared/widgets/common.dart';
 
@@ -73,6 +74,8 @@ Future<FeedbackResult?> sendFeedback(
   final r = result;
   if (!ok || r == null) return null;
   final videos = ref.read(videosProvider.notifier);
+  final tid = r.topicId;
+  if (r.verdict == 'down' && tid != null) ref.read(picksRefreshProvider.notifier).dislikeSent(tid);
   if (r.hidden) {
     if (r.reasons.contains('not_channel') && item.channelId != null) {
       videos.removeChannelLocal(item.channelId!);

@@ -1,5 +1,5 @@
 import { youtube, type youtube_v3 } from '@googleapis/youtube';
-import type { IFoundVideo, IVideoSearch } from '../interfaces/index.mjs';
+import type { IFoundVideo, IQuotaMeter, ISearchOptions, IVideoSearch } from '../interfaces/index.mjs';
 import { logger } from '../config/logger.mjs';
 
 const PAGES: number = 2;
@@ -10,15 +10,16 @@ export class YouTubeSearchClient implements IVideoSearch {
 
   private readonly youtube: youtube_v3.Youtube;
 
-  public constructor(apiKey: string) {
+  public constructor(apiKey: string, private readonly meter: IQuotaMeter | null = null) {
     this.youtube = youtube({ version: 'v3', auth: apiKey });
   }
 
-  public async search(queryText: string, publishedAfter: Date): Promise<IFoundVideo[]> {
+  public async search(queryText: string, publishedAfter: Date, options: ISearchOptions = {}): Promise<IFoundVideo[]> {
     const found: IFoundVideo[] = [];
     let pageToken: string | undefined = undefined;
+    const pages = Math.max(1, Math.min(PAGES, options.maxPages ?? PAGES));
 
-    for (let page = 0; page < PAGES; page++) {
+    for (let page = 0; page < pages; page++) {
       const res: { data: youtube_v3.Schema$SearchListResponse } = await this.youtube.search.list({
         part: ['snippet'],
         q: queryText,
@@ -29,6 +30,7 @@ export class YouTubeSearchClient implements IVideoSearch {
         pageToken,
         relevanceLanguage: 'en',
       });
+      await this.spend(100);
       for (const item of res.data.items ?? []) {
         const video = toFoundVideo(item, queryText);
         if (video) found.push(video);
@@ -57,6 +59,7 @@ export class YouTubeSearchClient implements IVideoSearch {
       const batch = videoIds.slice(i, i + 50);
       try {
         const res = await this.youtube.videos.list({ part: ['contentDetails', 'snippet'], id: batch });
+        await this.spend(1);
         for (const item of res.data.items ?? []) {
           if (!item.id) continue;
           const secs = parseIsoDurationSeconds(item.contentDetails?.duration ?? '');
@@ -68,6 +71,14 @@ export class YouTubeSearchClient implements IVideoSearch {
       }
     }
     return result;
+  }
+
+  private async spend(units: number): Promise<void> {
+    try {
+      await this.meter?.record(units);
+    } catch (err: unknown) {
+      logger.warn('Could not record YouTube quota use', { err: err instanceof Error ? err.message : String(err) });
+    }
   }
 }
 

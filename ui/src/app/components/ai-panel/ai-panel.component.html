@@ -1,0 +1,53 @@
+<section class="ai-panel" data-testid="ai-panel" aria-label="AI picks for this topic">
+  <header class="ai-head">
+    <h3 class="ai-title">Better picks</h3>
+    <div class="ai-actions">
+      @if (state.panel(); as p) {
+        <small class="text-muted" [title]="p.refine.reason ?? ''">{{ p.refine.refinesToday }}/{{ p.refine.cap }} refined searches today</small>
+      }
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="state.load()" [disabled]="state.loading()">Refresh</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-testid="tune-now" (click)="state.tuneNow()" [disabled]="state.tuning()">
+        {{ state.tuning() ? 'Tuning…' : 'Tune now' }}
+      </button>
+    </div>
+  </header>
+
+  @if (state.error(); as err) {
+    <div class="text-danger small">{{ err }}</div>
+  }
+  @if (state.waitingForPicks()) {
+    <div class="small text-muted" data-testid="picks-waiting">Looking for better picks… they appear in about two minutes.</div>
+  }
+
+  @if (state.panel(); as p) {
+    @if (p.betterPicks.length === 0) {
+      <p class="small text-muted mb-0">Pass on a video with 👎 and the AI searches again for ones you'd like more.</p>
+    } @else {
+      <ul class="picks" data-testid="better-picks">
+        @for (pick of p.betterPicks; track pick.videoId) {
+          <li class="pick" [attr.data-video-id]="pick.videoId">
+            <button type="button" class="thumb-btn" (click)="play.emit(pick)" [title]="'Play ' + pick.title">
+              <img [src]="pick.thumbnailUrl ?? 'https://i.ytimg.com/vi/' + pick.videoId + '/mqdefault.jpg'" alt="" loading="lazy" />
+            </button>
+            <div class="pick-body">
+              <a class="pick-title" [href]="pick.url" target="_blank" rel="noopener noreferrer">{{ pick.title }}</a>
+              <div class="pick-meta">{{ pick.channelTitle }}</div>
+              @if (pick.becauseOf; as b) {
+                <div class="pick-because">Found because you passed on “{{ b.title }}”</div>
+              }
+              @if (pick.summary) {
+                <div class="pick-summary">{{ pick.summary }}</div>
+              }
+              <div class="pick-foot">
+                <app-feedback-chips [reasons]="reasons()" [inTopic]="true" (submitted)="feedback(pick, $event)" />
+                <button type="button" class="btn btn-sm btn-link text-muted" (click)="state.dismiss(pick)">Dismiss</button>
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  } @else if (state.loading()) {
+    <div class="small text-muted">Loading…</div>
+  }
+</section>

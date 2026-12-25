@@ -22,6 +22,10 @@ import { TopicProfilesRepository } from './repository/topic-profiles.repository.
 import { ClaudeTopicTuner } from './tuning/claude-topic-tuner.mjs';
 import { TuningService } from './tuning/tuning.service.mjs';
 import { TuningPanelService } from './services/tuning-panel.service.mjs';
+import { QuotaLedgerRepository } from './repository/quota-ledger.repository.mjs';
+import { BetterPicksRepository } from './repository/better-picks.repository.mjs';
+import { QuotaGuard } from './tuning/quota-guard.mjs';
+import { RefineService } from './tuning/refine.service.mjs';
 import { LocalAiRanker } from './ranking/local-ai.ranker.mjs';
 import { ClaudeRanker } from './ranking/claude.ranker.mjs';
 import { RankingService } from './ranking/ranking.service.mjs';
@@ -64,6 +68,8 @@ export type Repositories = {
   feedback: FeedbackRepository;
   taste: TasteRepository;
   topicProfiles: TopicProfilesRepository;
+  quotaLedger: QuotaLedgerRepository;
+  betterPicks: BetterPicksRepository;
 };
 
 export type Container = {
@@ -126,6 +132,8 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     feedback: new FeedbackRepository(mongo),
     taste: new TasteRepository(mongo),
     topicProfiles: new TopicProfilesRepository(mongo),
+    quotaLedger: new QuotaLedgerRepository(mongo),
+    betterPicks: new BetterPicksRepository(mongo),
   };
 
   const verifier = overrides.verifier ?? JwksTokenVerifier.forAuth0(env.AUTH0_DOMAIN, env.AUTH0_AUDIENCE);
@@ -154,6 +162,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
   const googleOAuth = overrides.googleOAuth ?? new GoogleOAuth(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI);
   const signer = new OAuthStateSigner(env.RATING_LINK_SECRET || randomBytes(32).toString('hex'));
 
+  const search: IVideoSearch = overrides.search ?? new YouTubeSearchClient(env.YOUTUBE_API_KEY, repos.quotaLedger);
   const runner = new TopicRunnerService({
     topics: repos.topics,
     videos: repos.videos,
@@ -162,7 +171,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     taste: repos.taste,
     profiles: repos.topicProfiles,
     ownerSub: env.OWNER_SUB,
-    search: overrides.search ?? new YouTubeSearchClient(env.YOUTUBE_API_KEY),
+    search,
     ranking,
     renderer,
     notifiers,
@@ -199,6 +208,21 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     debounceMs: env.TUNE_DEBOUNCE_MS,
     ...(overrides.sleep ? { sleep: overrides.sleep } : {}),
   });
+  const quotaGuard = new QuotaGuard(repos.quotaLedger, repos.topics, env.REFINE_DAILY_CAP, env.YOUTUBE_DAILY_QUOTA);
+  const refine = new RefineService({
+    search,
+    ranking,
+    videos: repos.videos,
+    feedback: repos.feedback,
+    taste: repos.taste,
+    picks: repos.betterPicks,
+    ledger: repos.quotaLedger,
+    guard: quotaGuard,
+    picksPerRefine: env.BETTER_PICKS_PER_REFINE,
+  });
+  tuning.onTuned(async (userId, topic, result, recent): Promise<void> => {
+    await refine.refine(userId, topic, result, recent);
+  });
   const feedback = new FeedbackService(repos.feedback, repos.taste, repos.videos, repos.preferences, repos.runs);
   feedback.onFeedback(async (f): Promise<Record<string, unknown>> => {
     if (f.topicId) await tuning.schedule(f.userId, f.topicId, f.verdict === 'down');
@@ -219,13 +243,13 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     subscriptionRunner,
     dispatcher,
     worker,
-    topics: new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner, repos.topicProfiles),
+    topics: new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner, repos.topicProfiles, repos.betterPicks),
     videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides, repos.feedback, repos.taste),
     runs: runsService,
     ratings: new RatingsService(repos.ratings, repos.videos),
     feedback,
     tuning,
-    tuningPanel: new TuningPanelService(repos.topics, repos.topicProfiles, tuning),
+    tuningPanel: new TuningPanelService(repos.topics, repos.topicProfiles, tuning, repos.betterPicks, repos.videos, repos.feedback, quotaGuard),
     stats: new StatsService(repos.videos, repos.topics, repos.ratings, repos.runs),
     queue: new QueueService(repos.queue, repos.videos),
     blocks: new BlocksService(repos.blocks),
