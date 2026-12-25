@@ -84,8 +84,11 @@ export const scenes = [
     detail: 'One tap hides a video that does not fit the topic. The AI works out why, so it stops picking videos like it.',
     run: guarded(async (page) => {
       await ensureMirror(page);
+      // Back closes the expanded player (the app's PopScope collapses it), back to the list.
       const minimize = device.find(byLabel('Minimize'));
-      if (minimize) await stage.tap(minimize, 'Minimize the player');
+      if (minimize) await stage.show(minimize, 'Close the player');
+      device.pressKey('BACK');
+      await device.waitFor((n) => /^Videos\nTab 2 of/.test(n.desc), 'the video list');
       await markFirstNoMatch(device, stage);
       const msg = device.find(byLabel(/doesn't match\. The AI will steer away/));
       if (msg) await stage.show(msg, 'Hidden, and the AI is learning what to avoid');
