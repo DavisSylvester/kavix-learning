@@ -115,6 +115,12 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
   per Pacific day, and never into the daily runs' need (active queries x 200 + 1000) of `YOUTUBE_DAILY_QUOTA` (10000).
   Units are counted per Pacific day in `quota_ledger` by the API-key search client.
 
+### Weekly summary (no route)
+- Worker job `{ "type": "weekly" }` — EventBridge Scheduler `kavix-learning-weekly-summary-prod`, Sunday 08:00
+  America/Chicago; locally set `WEEKLY_CRON` (in `DIGEST_TZ`). Sends, through the digest notifiers (email to
+  `EMAIL_TO`, Telegram), one summary of the last 7 days per topic: likes, dislikes and top reasons, the owner's taste
+  profile, Better picks found, and pending query changes with a link to review them. Nothing is sent in a quiet week.
+
 ### Runs and stats
 - `GET /runs?page&pageSize&topicId&status` → `{ data: Run[]; count: number; page: number; pageSize: number }`
 - `GET /runs/:id` → `Run` | 404

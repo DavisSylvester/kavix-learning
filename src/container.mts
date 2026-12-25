@@ -28,6 +28,7 @@ import { QuotaGuard } from './tuning/quota-guard.mjs';
 import { RefineService } from './tuning/refine.service.mjs';
 import { QuerySuggestionsRepository } from './repository/query-suggestions.repository.mjs';
 import { SuggestionsService } from './tuning/suggestions.service.mjs';
+import { WeeklySummaryService } from './digest/weekly-summary.service.mjs';
 import { LocalAiRanker } from './ranking/local-ai.ranker.mjs';
 import { ClaudeRanker } from './ranking/claude.ranker.mjs';
 import { RankingService } from './ranking/ranking.service.mjs';
@@ -96,6 +97,7 @@ export type Container = {
   tuning: TuningService;
   tuningPanel: TuningPanelService;
   suggestions: SuggestionsService;
+  weekly: WeeklySummaryService;
   stats: StatsService;
   queue: QueueService;
   blocks: BlocksService;
@@ -239,7 +241,17 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     const bumped = await tuning.schedule(f.userId, f.topicId, f.verdict === 'down');
     return { tunePrompt: f.verdict === 'down' && bumped.dislikesSinceReview >= env.TUNE_PROMPT_AFTER };
   });
-  const worker = new JobWorker(runner, subscriptionRunner, async (): Promise<void> => runDailyDigest({ repos, runner, subscriptionRunner }), tuning);
+  const weekly = new WeeklySummaryService({
+    feedback: repos.feedback,
+    topics: repos.topics,
+    profiles: repos.topicProfiles,
+    suggestions: repos.querySuggestions,
+    picks: repos.betterPicks,
+    notifiers,
+    ownerSub: env.OWNER_SUB,
+    webBaseUrl: env.WEB_BASE_URL,
+  });
+  const worker = new JobWorker(runner, subscriptionRunner, async (): Promise<void> => runDailyDigest({ repos, runner, subscriptionRunner }), tuning, weekly);
 
   return {
     env,
@@ -262,6 +274,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     tuning,
     tuningPanel: new TuningPanelService(repos.topics, repos.topicProfiles, tuning, repos.betterPicks, repos.videos, repos.feedback, quotaGuard, suggestions, env.TUNE_PROMPT_AFTER),
     suggestions,
+    weekly,
     stats: new StatsService(repos.videos, repos.topics, repos.ratings, repos.runs),
     queue: new QueueService(repos.queue, repos.videos),
     blocks: new BlocksService(repos.blocks),
