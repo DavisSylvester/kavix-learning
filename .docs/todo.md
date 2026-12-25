@@ -2,7 +2,7 @@
 
 ## Go-live and Android e2e (2026-12-25)
 
-- [ ] Merge PR #34 (CI 6/6 green) — waiting on the owner
+- [X] PR #34 merged with admin 2026-12-25 (b639476)
 
 - [X] `OWNER_SUB` set in Secrets Manager `kavix-learning-app-prod` (owner's Google sign-in `google-oauth2|113462336056896342775`) — read back by key, value matches
 - [X] Deployed with CDK twice on 2026-12-25 (search feedback, then no_match) — stack `kavix-learning-app-prod` OK, `/ready` 200, schedules `daily-digest` and `weekly-summary` exist
@@ -14,8 +14,10 @@
 - [ ] Design follow-ups the panel agreed: dark mode, glass mini player, optional brand display font (needs font files)
 - [X] Android `minSdk` 36 (owner's choice) — APK badging shows `minSdkVersion:'36'`
 - [ ] Weekly / daily emails are off in the cloud — `EMAIL_FROM` / `EMAIL_TO` are empty in the CDK env; set them (with a Resend-verified sender) to send any email
-- [ ] Push notifications — owner creates the Firebase project + service account; then `FCM_SERVICE_ACCOUNT_JSON` and a rebuild
-- [ ] Play: minSdk 36 shuts out every phone below Android 16 — confirm with the owner before the next Play upload
+- [X] Push notifications — Firebase project `kavix-learning`, Android app registered, `fcm-sender` key in the secret, Lambdas restarted; test message delivered to the emulator 2026-12-25 12:17 CST
+- [ ] Play Data safety: declare "Device or other IDs" (the FCM token) — owner's declaration, before the next Play upload
+- [ ] Ship a Play build with push: `flutter build appbundle --release --dart-define-from-file=env/firebase.json` (env file is git-ignored; see mobile/README.md)
+- [X] Play: minSdk 36 (Android 16+) — approved by the owner 2026-12-25
 
 
 - [X] Connect YouTube in the cloud — Web OAuth client, connected 2026-12-21; cloud subscription run 878c856c succeeded (149 found, 31 emailed, ranker claude)

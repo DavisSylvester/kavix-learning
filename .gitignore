@@ -64,3 +64,6 @@ infra/aws/node_modules
 
 # Local copies of signing keys (Play upload key). Never commit.
 .docs/keys/
+
+# Firebase client config for dart-define-from-file (public values, kept out of git)
+mobile/env/

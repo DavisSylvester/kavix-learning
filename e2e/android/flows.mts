@@ -141,6 +141,9 @@ export async function signIn(device: AndroidDevice, stage: Stage, creds: MobileC
   const deadline: number = Date.now() + 60_000;
   while (Date.now() < deadline) {
     const nodes: UiNode[] = device.dump();
+    // Push is on: Android asks once for notification permission after sign-in. Allow it (test device).
+    const allow: UiNode | undefined = nodes.find((n) => n.resourceId.endsWith('permission_allow_button'));
+    if (allow) await stage.tap(allow, 'Allow notifications (new-suggestion pushes)');
     if (nodes.some(isVideosTab)) return;
     const accept: UiNode | undefined = nodes.find((n) => byLabel(/^accept$/i)(n) && n.className === 'android.widget.Button');
     if (accept) await stage.tap(accept, 'Accept the consent screen');

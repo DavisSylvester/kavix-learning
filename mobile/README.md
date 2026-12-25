@@ -28,7 +28,22 @@ reflects `GET /ready`.
 flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:3101
 # -> build/app/outputs/flutter-apk/app-debug.apk
 flutter build apk --release --dart-define=API_BASE_URL=https://your-api.example.com
+# Cloud build with push notifications on (Firebase values + API_BASE_URL):
+flutter build appbundle --release --dart-define-from-file=env/firebase.json
 ```
+
+### Push notifications (Firebase)
+
+- Firebase project `kavix-learning` (Google Cloud project of the same id, account dsylvesteriii@gmail.com),
+  Android app `ai.dsylvester.kavixlearning` (app id `1:552458513503:android:d04a28005803a8987f3fea`). Created 2026-12-25.
+- `env/firebase.json` (git-ignored) holds `API_BASE_URL`, `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID`,
+  `FIREBASE_PROJECT_ID`. These are public client values; regenerate from the Firebase Management API
+  (`projects/kavix-learning/androidApps/<appId>/config`) or the Firebase console. Without them push is off.
+- Server: service account `fcm-sender@kavix-learning.iam.gserviceaccount.com` (role Firebase Cloud Messaging Admin);
+  its key is only in AWS Secrets Manager `kavix-learning-app-prod` as `FCM_SERVICE_ACCOUNT_JSON`. Pushes go to the
+  owner's devices (`OWNER_SUB`) when a topic gets new query suggestions.
+- Status-bar icon `res/drawable/ic_stat_kavix.xml`, tint `@color/kavix_violet` (manifest meta-data).
+- Verified 2026-12-25: a message sent with the server key reached the emulator (foreground and background).
 
 Cleartext HTTP is allowed only in debug/profile builds and only for `10.0.2.2`, `localhost` and `127.0.0.1`
 (`android/app/src/{debug,profile}/res/xml/network_security_config.xml`). Release builds are HTTPS-only
