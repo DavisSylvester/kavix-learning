@@ -207,6 +207,14 @@ class ApiService {
   Future<void> dismissPick(String topicId, String videoId) =>
       _dio.post<dynamic>('/topics/$topicId/better-picks/$videoId/dismiss');
 
+  // Push ------------------------------------------------------------------
+
+  Future<void> registerDevice(String token, String platform) =>
+      _dio.post<dynamic>('/devices', data: {'token': token, 'platform': platform});
+
+  Future<void> unregisterDevice(String token) =>
+      _dio.delete<dynamic>('/devices/${Uri.encodeComponent(token)}');
+
   // Runs & stats --------------------------------------------------------
 
   Future<List<Run>> getRuns({int page = 1, int pageSize = 30, String? status}) async {

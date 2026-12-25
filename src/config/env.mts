@@ -45,6 +45,8 @@ export const EnvSchema = Type.Object({
   YOUTUBE_DAILY_QUOTA: Type.Number({ default: 10000 }),
   /** Ask "Tune this topic?" after this many dislikes in a topic since the user last reviewed it. */
   TUNE_PROMPT_AFTER: Type.Number({ default: 3 }),
+  /** Firebase service account JSON (one line) for push notifications through FCM. Empty = push off. */
+  FCM_SERVICE_ACCOUNT_JSON: Type.String({ default: '' }),
 
   TELEGRAM_BOT_TOKEN: Type.String({ default: '' }),
   TELEGRAM_CHAT_ID: Type.String({ default: '' }),

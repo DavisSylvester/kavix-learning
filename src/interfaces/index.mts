@@ -31,3 +31,5 @@ export type { IQuotaMeter } from './i-quota-meter.mjs';
 export type { ISearchOptions } from './i-search-options.mjs';
 export type { IRefineDeps } from './i-refine-deps.mjs';
 export type { IWeeklyDeps } from './i-weekly-deps.mjs';
+export type { IPushMessage } from './i-push-message.mjs';
+export type { IPushSender } from './i-push-sender.mjs';

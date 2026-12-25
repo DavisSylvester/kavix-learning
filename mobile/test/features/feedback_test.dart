@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kavix_learning/core/push/push_config.dart';
 import 'package:kavix_learning/features/feedback/logic/early_exit.dart';
 import 'package:kavix_learning/features/feedback/models/feedback_result.dart';
 import 'package:kavix_learning/features/feedback/models/reason_info.dart';
@@ -88,6 +89,17 @@ void main() {
       expect(p.tunePrompt, isTrue);
       expect(p.suggestions.first.description, 'Exclude “review” from “extrusion”');
       expect(p.suggestions.last.description, 'Add the query “cnc build”');
+    });
+  });
+
+  group('push', () {
+    test('is off without Firebase settings', () {
+      expect(PushConfig.enabled, isFalse);
+    });
+    test('a tapped notification opens its topic', () {
+      expect(topicIdFromPushData({'kind': 'suggestions', 'topicId': 't1'}), 't1');
+      expect(topicIdFromPushData({'kind': 'other'}), isNull);
+      expect(topicIdFromPushData({'topicId': ''}), isNull);
     });
   });
 }

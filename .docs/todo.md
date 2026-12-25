@@ -104,5 +104,7 @@
 - [X] Phase 4 merged with admin as PR #31 (`2df2131`), CI 6/6
 - [X] Phase 5 weekly email — weekly job + Sunday 08:00 CST schedule in CDK; 92 API tests
 - [ ] Deploy (cdk) to create the weekly schedule, then invoke the worker once with `{"type":"weekly"}` to see the email
-- [ ] Phase 6 push notifications (FCM) — needs a Firebase project from the owner
+- [X] Phase 6 push notifications (FCM) code — devices API, FCM v1 sender, mobile registration/tap; 96 API tests, mobile 45, debug APK builds
+- [ ] Create the Firebase project and service account for push — owner (account + key creation), then set the secret and dart-defines (see resume.md)
+- [ ] Declare "Device or other IDs" (FCM token) in Play Data safety once push ships
 

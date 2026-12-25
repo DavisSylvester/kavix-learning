@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kavix_learning/core/auth/auth_provider.dart';
+import 'package:kavix_learning/core/push/push_service.dart';
 import 'package:kavix_learning/router.dart';
 import 'package:kavix_learning/shared/theme.dart';
 
@@ -12,6 +14,15 @@ class KavixLearningApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Push follows the session: register after sign-in, unregister on sign-out.
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      final push = ref.read(pushServiceProvider);
+      if (next.isSignedIn && !(prev?.isSignedIn ?? false)) {
+        push.start();
+      } else if (!next.isSignedIn && (prev?.isSignedIn ?? false)) {
+        push.stop();
+      }
+    });
     return MaterialApp.router(
       title: 'Kavix Learning',
       theme: buildAppTheme(),

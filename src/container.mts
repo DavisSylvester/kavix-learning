@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { Resend } from 'resend';
 import type { AppEnv } from './config/env.mjs';
-import type { IDigestNotifier, IGoogleOAuth, IJobDispatcher, ITokenVerifier, ITopicTuner, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
+import type { IDigestNotifier, IGoogleOAuth, IJobDispatcher, IPushSender, ITokenVerifier, ITopicTuner, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
 import { MongoDatabase } from './repository/mongo.mjs';
 import { TopicsRepository } from './repository/topics.repository.mjs';
 import { VideosRepository } from './repository/videos.repository.mjs';
@@ -29,6 +29,9 @@ import { RefineService } from './tuning/refine.service.mjs';
 import { QuerySuggestionsRepository } from './repository/query-suggestions.repository.mjs';
 import { SuggestionsService } from './tuning/suggestions.service.mjs';
 import { WeeklySummaryService } from './digest/weekly-summary.service.mjs';
+import { DevicesRepository } from './repository/devices.repository.mjs';
+import { FcmPushSender } from './push/fcm-push-sender.mjs';
+import { PushService } from './push/push.service.mjs';
 import { LocalAiRanker } from './ranking/local-ai.ranker.mjs';
 import { ClaudeRanker } from './ranking/claude.ranker.mjs';
 import { RankingService } from './ranking/ranking.service.mjs';
@@ -74,6 +77,7 @@ export type Repositories = {
   quotaLedger: QuotaLedgerRepository;
   betterPicks: BetterPicksRepository;
   querySuggestions: QuerySuggestionsRepository;
+  devices: DevicesRepository;
 };
 
 export type Container = {
@@ -98,6 +102,7 @@ export type Container = {
   tuningPanel: TuningPanelService;
   suggestions: SuggestionsService;
   weekly: WeeklySummaryService;
+  push: PushService;
   stats: StatsService;
   queue: QueueService;
   blocks: BlocksService;
@@ -120,6 +125,7 @@ export type ContainerOverrides = {
   /** Null = tuning off. */
   tuner?: ITopicTuner | null;
   sleep?: (ms: number) => Promise<void>;
+  pushSender?: IPushSender;
 };
 
 /** Composition root: the one place that constructs things. Everything else receives its dependencies. */
@@ -141,6 +147,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     quotaLedger: new QuotaLedgerRepository(mongo),
     betterPicks: new BetterPicksRepository(mongo),
     querySuggestions: new QuerySuggestionsRepository(mongo),
+    devices: new DevicesRepository(mongo),
   };
 
   const verifier = overrides.verifier ?? JwksTokenVerifier.forAuth0(env.AUTH0_DOMAIN, env.AUTH0_AUDIENCE);
@@ -229,8 +236,10 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
   });
   const topicsService = new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner, repos.topicProfiles, repos.betterPicks, repos.querySuggestions);
   const suggestions = new SuggestionsService(repos.querySuggestions, repos.topics, topicsService, env.OWNER_SUB);
+  const push = new PushService(overrides.pushSender ?? new FcmPushSender(env.FCM_SERVICE_ACCOUNT_JSON), repos.devices, env.OWNER_SUB);
   tuning.onTuned(async (userId, topic, result, recent): Promise<void> => {
-    await suggestions.record(userId, topic, result, recent);
+    const added = await suggestions.record(userId, topic, result, recent);
+    if (added > 0) await push.newSuggestions(topic.id, topic.name, added);
   });
   tuning.onTuned(async (userId, topic, result, recent): Promise<void> => {
     await refine.refine(userId, topic, result, recent);
@@ -275,6 +284,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     tuningPanel: new TuningPanelService(repos.topics, repos.topicProfiles, tuning, repos.betterPicks, repos.videos, repos.feedback, quotaGuard, suggestions, env.TUNE_PROMPT_AFTER),
     suggestions,
     weekly,
+    push,
     stats: new StatsService(repos.videos, repos.topics, repos.ratings, repos.runs),
     queue: new QueueService(repos.queue, repos.videos),
     blocks: new BlocksService(repos.blocks),

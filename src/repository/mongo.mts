@@ -177,6 +177,8 @@ export type QuerySuggestionDoc = {
   decidedAt: Date | null;
   decidedBy: string | null;
 };
+/** A phone registered for push notifications. `_id` = the FCM registration token. */
+export type DeviceDoc = { _id: string; userId: string; platform: 'android' | 'ios' | 'web'; updatedAt: Date };
 export type OAuthTokenDoc = { _id: string; refreshToken: string; scope: string; updatedAt: Date };
 
 export type Collections = {
@@ -196,6 +198,7 @@ export type Collections = {
   quotaLedger: Collection<QuotaLedgerDoc>;
   betterPicks: Collection<BetterPickDoc>;
   querySuggestions: Collection<QuerySuggestionDoc>;
+  devices: Collection<DeviceDoc>;
 };
 
 /** Owns the Mongo connection. Created once in the composition root and shared through DI. */
@@ -238,6 +241,7 @@ export class MongoDatabase {
       quotaLedger: db.collection<QuotaLedgerDoc>('quota_ledger'),
       betterPicks: db.collection<BetterPickDoc>('better_picks'),
       querySuggestions: db.collection<QuerySuggestionDoc>('query_suggestions'),
+      devices: db.collection<DeviceDoc>('devices'),
     };
   }
 
@@ -285,6 +289,7 @@ export class MongoDatabase {
       c.betterPicks.createIndex({ userId: 1, topicId: 1, videoId: 1 }, { unique: true }),
       c.betterPicks.createIndex({ userId: 1, topicId: 1, createdAt: -1 }),
       c.querySuggestions.createIndex({ topicId: 1, status: 1, createdAt: -1 }),
+      c.devices.createIndex({ userId: 1 }),
     ]);
   }
 }
