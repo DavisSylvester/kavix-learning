@@ -2,6 +2,12 @@
 
 ## Mobile toolchain upgrade (2026-12-26)
 
+- [X] Auth0 login window stays open after Google sign-in — fixed by removing `taskAffinity=""` from MainActivity (PR `fix/mobile-auth-single-task`) and skipping the consent prompt on the Auth0 app; verified on the USB phone: one task, Chrome tab closes, one login in Auth0 logs
+- [X] Play transfer Davaco → personal account — complete 2026-12-30 (Console notice); Kavix Learning on Production there
+- [X] 1.0.1 (2) public on Play — "App update published" 2026-12-28, store page returns 200
+- [ ] Delete YouTube Daily Digest (`ai.dsylvester.digest`) from the personal account — owner said yes 2026-12-24; irreversible, confirm before doing it
+- [ ] Release 1.0.2: rebuild the AAB with the new toolchain + auth fix, declare "Device or other IDs" in Data safety, upload from the personal account
+
 - [X] PR #37 merged with admin 2026-12-26 (aaf9e84), branch deleted
 - [X] Android e2e on merged main — passed on emulator-5570 (1.9 min) after two test-script fixes (PR `fix/android-e2e-scroll-and-permission`)
 - [X] AGP 9.5.3 / Kotlin 2.5.0 / Gradle 9.9.4 / compileSdk+targetSdk 37, built-in Kotlin — debug APK builds with no warnings; aapt badging shows compileSdk 37, targetSdk 37, minSdk 36

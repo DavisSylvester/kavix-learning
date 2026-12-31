@@ -52,6 +52,13 @@ Cleartext HTTP is allowed only in debug/profile builds and only for `10.0.2.2`, 
 ## Auth0 setup
 
 - Application type **Native**, Authorization Code + PKCE, no secret. Custom scheme `kavixlearning`.
+- `skip_non_verifiable_callback_uri_confirmation_prompt` is **on** for this app (set 2026-12-26). A custom-scheme
+  callback is "non-verifiable", so without it Auth0 shows an "Authorize App" consent page on a user's first sign-in,
+  and that Chrome tab stays open after the app has signed in.
+- `MainActivity` must **not** set `android:taskAffinity=""` (the Flutter template adds it). Auth0's
+  `AuthenticationActivity` is `singleTask` with the package affinity, so an empty affinity on `MainActivity` puts the
+  sign-in browser in a second task: a separate recents card that can be left behind and, when reopened, starts another
+  sign-in. Without it, sign-in runs in the app's own task and the browser closes on return (verified 2026-12-26).
 - Allowed Callback and Logout URL:
   `kavixlearning://auth-mgmt-it.us.auth0.com/android/ai.dsylvester.kavixlearning/callback`
 - `android/app/build.gradle.kts` sets `manifestPlaceholders` `auth0Domain` / `auth0Scheme`; `minSdk` is 36 (Android 16+, owner's choice 2026-12-25)
