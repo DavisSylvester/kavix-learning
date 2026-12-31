@@ -33,7 +33,7 @@ export class WeeklySummaryService {
     const since = new Date(now.getTime() - WEEK_MS);
     const [feedback, topics, pending, picks, profiles] = await Promise.all([
       this.deps.feedback.since(since),
-      this.deps.topics.list(),
+      this.deps.topics.list(this.deps.ownerSub || null),
       this.deps.suggestions.pendingAll(),
       // The owner reads the summary, so count only the picks the owner can see.
       this.deps.ownerSub ? this.deps.picks.countSinceByTopic(this.deps.ownerSub, since) : Promise.resolve(new Map<string, number>()),

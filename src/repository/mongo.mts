@@ -5,6 +5,8 @@ import { logger } from '../config/logger.mjs';
 export type TopicQueryDoc = { id: string; queryText: string; priority: number; isActive: boolean };
 export type TopicDoc = {
   _id: ObjectId;
+  /** Auth0 subject of the user the topic belongs to. Each user has their own topics. */
+  ownerId: string;
   name: string;
   slug: string;
   isActive: boolean;
@@ -32,6 +34,8 @@ export type VideoDoc = {
 };
 export type RunDoc = {
   _id: string;
+  /** The user the run belongs to (the topic's owner, or the user whose subscriptions were read). */
+  ownerId: string;
   source: 'topic' | 'subscription';
   topicId: string | null;
   topicName: string | null;
@@ -50,6 +54,8 @@ export type RunDoc = {
 export type RunVideoDoc = {
   _id?: ObjectId;
   runId: string;
+  /** Copied from the run, so a user's videos can be found without joining runs. */
+  ownerId: string;
   topicId: string | null;
   videoId: string;
   queryText: string;
@@ -83,6 +89,7 @@ export type QueueDoc = {
 };
 export type PreferenceDoc = {
   _id?: ObjectId;
+  userId: string;
   kind: 'channel' | 'keyword' | 'category';
   topicId: string | null;
   key: string;
@@ -90,9 +97,10 @@ export type PreferenceDoc = {
   updatedAt: Date;
 };
 /** Generic collections the subscription / curation features use (block lists, overrides, OAuth tokens). */
-export type BlockDoc = { _id?: ObjectId; type: 'video' | 'channel'; id: string; title: string | null; createdAt: Date };
+export type BlockDoc = { _id?: ObjectId; userId: string; type: 'video' | 'channel'; id: string; title: string | null; createdAt: Date };
 export type OverrideDoc = {
   _id?: ObjectId;
+  userId: string;
   kind: 'category' | 'short';
   videoId: string;
   channelId: string | null;
@@ -179,7 +187,34 @@ export type QuerySuggestionDoc = {
 };
 /** A phone registered for push notifications. `_id` = the FCM registration token. */
 export type DeviceDoc = { _id: string; userId: string; platform: 'android' | 'ios' | 'web'; updatedAt: Date };
-export type OAuthTokenDoc = { _id: string; refreshToken: string; scope: string; updatedAt: Date };
+/** `_id` = `youtube:<userId>`: each user connects their own YouTube account. */
+export type OAuthTokenDoc = { _id: string; userId?: string; refreshToken: string; scope: string; updatedAt: Date };
+/** Someone the admin invited. `_id` = the lower-cased email. */
+export type InviteDoc = {
+  _id: string;
+  email: string;
+  name: string | null;
+  /** `google` = signs in with Google (the Auth0 Action admits the email); `password` = an Auth0 database user was created. */
+  method: 'google' | 'password';
+  status: 'active' | 'revoked';
+  invitedBy: string;
+  invitedAt: Date;
+  /** Auth0 user id, once known (created for password invites, recorded at first sign-in for Google). */
+  auth0UserId: string | null;
+  lastSeenAt: Date | null;
+  revokedAt: Date | null;
+};
+
+/** A Google sign-in the Auth0 Action refused (not invited). `_id` = the lower-cased email. */
+export type AccessRequestDoc = {
+  _id: string;
+  email: string;
+  attempts: number;
+  firstAt: Date;
+  lastAt: Date;
+  /** Set when the admin dismissed it; a new attempt brings it back. */
+  dismissedAt: Date | null;
+};
 
 export type Collections = {
   topics: Collection<TopicDoc>;
@@ -199,6 +234,8 @@ export type Collections = {
   betterPicks: Collection<BetterPickDoc>;
   querySuggestions: Collection<QuerySuggestionDoc>;
   devices: Collection<DeviceDoc>;
+  invites: Collection<InviteDoc>;
+  accessRequests: Collection<AccessRequestDoc>;
 };
 
 /** Owns the Mongo connection. Created once in the composition root and shared through DI. */
@@ -242,6 +279,8 @@ export class MongoDatabase {
       betterPicks: db.collection<BetterPickDoc>('better_picks'),
       querySuggestions: db.collection<QuerySuggestionDoc>('query_suggestions'),
       devices: db.collection<DeviceDoc>('devices'),
+      invites: db.collection<InviteDoc>('invites'),
+      accessRequests: db.collection<AccessRequestDoc>('access_requests'),
     };
   }
 
@@ -266,7 +305,11 @@ export class MongoDatabase {
 
   private async ensureIndexes(): Promise<void> {
     const c = this.collections;
+    await this.dropLegacyIndexes();
     await Promise.all([
+      c.topics.createIndex({ ownerId: 1, createdAt: 1 }),
+      c.runs.createIndex({ ownerId: 1, startedAt: -1 }),
+      c.runVideos.createIndex({ ownerId: 1, videoId: 1 }),
       c.topics.createIndex({ slug: 1 }, { unique: true }),
       c.videos.createIndex({ publishedAt: -1 }),
       c.videos.createIndex({ firstSeenAt: -1 }),
@@ -278,9 +321,9 @@ export class MongoDatabase {
       c.ratings.createIndex({ videoId: 1 }),
       c.queue.createIndex({ userId: 1, videoId: 1 }, { unique: true }),
       c.queue.createIndex({ userId: 1, position: 1 }),
-      c.preferences.createIndex({ kind: 1, topicId: 1, key: 1 }, { unique: true }),
-      c.blocks.createIndex({ type: 1, id: 1 }, { unique: true }),
-      c.overrides.createIndex({ kind: 1, videoId: 1 }, { unique: true }),
+      c.preferences.createIndex({ userId: 1, kind: 1, topicId: 1, key: 1 }, { unique: true }),
+      c.blocks.createIndex({ userId: 1, type: 1, id: 1 }, { unique: true }),
+      c.overrides.createIndex({ userId: 1, kind: 1, videoId: 1 }, { unique: true }),
       c.feedback.createIndex({ userId: 1, videoId: 1 }, { unique: true }),
       c.feedback.createIndex({ userId: 1, topicId: 1, createdAt: -1 }),
       c.feedback.createIndex({ topicId: 1, createdAt: -1 }),
@@ -290,6 +333,25 @@ export class MongoDatabase {
       c.betterPicks.createIndex({ userId: 1, topicId: 1, createdAt: -1 }),
       c.querySuggestions.createIndex({ topicId: 1, status: 1, createdAt: -1 }),
       c.devices.createIndex({ userId: 1 }),
+      c.invites.createIndex({ auth0UserId: 1 }),
+      c.accessRequests.createIndex({ dismissedAt: 1, lastAt: -1 }),
     ]);
+  }
+
+  /** Unique indexes from before each user had their own data; they would stop two users blocking the same video. */
+  private async dropLegacyIndexes(): Promise<void> {
+    const c = this.collections;
+    const legacy: { collection: Collection<BlockDoc> | Collection<PreferenceDoc> | Collection<OverrideDoc>; name: string }[] = [
+      { collection: c.blocks, name: 'type_1_id_1' },
+      { collection: c.preferences, name: 'kind_1_topicId_1_key_1' },
+      { collection: c.overrides, name: 'kind_1_videoId_1' },
+    ];
+    for (const { collection, name } of legacy) {
+      try {
+        if ((await collection.indexExists(name))) await collection.dropIndex(name);
+      } catch {
+        // The collection does not exist yet: nothing to drop.
+      }
+    }
   }
 }

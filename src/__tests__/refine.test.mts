@@ -19,9 +19,9 @@ const panel = async (sub: string): Promise<Panel> => (await (await h.call('GET',
 
 beforeAll(async () => {
   h = await startHarness({ tuner, sleep: async (): Promise<void> => undefined });
-  const topic = (await (await h.call('POST', '/v1/topics', { name: 'Refine topic', maxAgeDays: 365 })).json()) as { id: string };
+  const topic = (await (await h.call('POST', '/v1/topics', { name: 'Refine topic', maxAgeDays: 365 }, 'auth0|rae')).json()) as { id: string };
   topicId = topic.id;
-  await h.call('POST', `/v1/topics/${topicId}/queries`, { queryText: 'aluminum extrusion' });
+  await h.call('POST', `/v1/topics/${topicId}/queries`, { queryText: 'aluminum extrusion' }, 'auth0|rae');
   await h.container.repos.videos.upsertFound(foundVideo('bad1', 2, 'Extrusion basics for beginners'), 'topic');
   // What the refined search will "find".
   h.search.videos = [
@@ -76,8 +76,8 @@ describe('refine and Better picks', () => {
     expect(h.search.calls.at(-1)).toMatchObject({ queryText: 'aluminum extrusion cnc build -review', maxPages: 1 });
     expect(p.refine.refinesToday).toBeGreaterThanOrEqual(1);
 
-    // Another user's panel is empty.
-    expect((await panel('auth0|other')).betterPicks).toEqual([]);
+    // Another user cannot open this topic's panel at all.
+    expect((await h.call('GET', `/v1/topics/${topicId}/tuning`, undefined, 'auth0|other')).status).toBe(404);
   });
 
   it('judging or dismissing a pick removes it from the section', async () => {

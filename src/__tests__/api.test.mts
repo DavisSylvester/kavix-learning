@@ -41,7 +41,7 @@ describe('health and auth', () => {
 
   it('GET /v1/me returns the caller from the token', async () => {
     const res = await h.call('GET', '/v1/me', undefined, 'auth0|me-test');
-    expect(await res.json()).toEqual({ sub: 'auth0|me-test', email: 'tester@example.test' });
+    expect(await res.json()).toEqual({ sub: 'auth0|me-test', email: 'tester@example.test', isAdmin: true });
   });
 });
 
@@ -152,9 +152,18 @@ describe('videos, ratings, queue, stats', () => {
     const otherUser = (await (await h.call('GET', '/v1/queue', undefined, 'auth0|someone-else')).json()) as unknown[];
     expect(otherUser).toEqual([]);
 
+    // Deleting takes the video out of the caller's own feed and queue only.
+    await h.call('POST', '/v1/queue', { videoId: 'q1' });
+    await h.call('POST', '/v1/queue', { videoId: 'q2' });
+    expect((await h.call('DELETE', '/v1/videos/q1', undefined, 'auth0|queue-user')).status).toBe(404);
     expect((await h.call('DELETE', '/v1/videos/q1')).status).toBe(200);
-    const after = (await (await h.call('GET', '/v1/queue', undefined, 'auth0|queue-user')).json()) as { videoId: string; position: number }[];
+    expect((await h.call('DELETE', '/v1/videos/q1')).status).toBe(404);
+    const after = (await (await h.call('GET', '/v1/queue')).json()) as { videoId: string; position: number }[];
     expect(after).toEqual([expect.objectContaining({ videoId: 'q2', position: 0 })]);
+    const othersQueue = (await (await h.call('GET', '/v1/queue', undefined, 'auth0|queue-user')).json()) as { videoId: string }[];
+    expect(othersQueue.map((i) => i.videoId)).toEqual(['q2', 'q1']);
+    const feed = (await (await h.call('GET', '/v1/videos?pageSize=200')).json()) as { videos: { videoId: string }[] };
+    expect(feed.videos.map((v) => v.videoId)).not.toContain('q1');
 
     const stats = (await (await h.call('GET', '/v1/stats')).json()) as { totalTopics: number; runsToday: number };
     expect(stats.totalTopics).toBeGreaterThan(0);

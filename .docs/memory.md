@@ -3,6 +3,17 @@
 Durable facts and decisions. Dates are absolute; times are US Central.
 
 ## Decisions (with reasons)
+
+- **2026-12-30: one feed per user (owner's call).** Before this change, everyone who could sign in saw the owner's
+  feed. Now topics, runs, runVideos, blocks, preferences, overrides and the YouTube token (`youtube:<sub>`) are owned
+  (`ownerId`/`userId`). The `videos` catalog stays shared, and a user's feed is the videos their runs found. Only the
+  admin's digests go to Telegram/email (`deliversExternally`). Design and rollout: `docs/user-invites.md`.
+- **2026-12-30: invites live in the app, not in Auth0 secrets.** The Auth0 Action admits a Google user if
+  `ALLOWED_EMAILS` lists them (the owner's two Gmails) or `POST /v1/access/check` says they are invited. Every "no"
+  is recorded in `access_requests` and shown under Manage > Users > Tried to sign in. The API also refuses revoked
+  invites on every request, so a revoke takes effect at once.
+- **`OWNER_SUB` is a comma list:** `google-oauth2|113462336056896342775` (dsylvesteriii, the admin) and
+  `google-oauth2|108365929251875935113` (dsylvesterviii, the phone, mapped to the admin's feed).
 - **2026-12-26: mobile toolchain upgrade** (owner's request): AGP 9.5.3, Kotlin 2.5.0, Gradle 9.9.4, `compileSdk`/`targetSdk` 37 (the API level one below the newest, 38; owner's "next to latest"), all pub packages at latest majors (Riverpod 3, go_router 18, cached_network_image 4). App moved to AGP **built-in Kotlin** (`android.builtInKotlin=true`, no `kotlin-android` plugin in `app/build.gradle.kts`); Kotlin 2.5.0 stays pinned by the `apply false` line in `settings.gradle.kts`. Flutter SDK (3.47.2) not upgraded (machine-wide).
   - Traps: Kotlin 2.5 makes `kotlinOptions { jvmTarget }` a compile error; use `kotlin { compilerOptions { jvmTarget } }`. Riverpod 3: `valueOrNull` is gone (`.value` now returns null on error/loading), `StateProvider` needs `package:flutter_riverpod/legacy.dart`, failing providers auto-retry. `build_runner` is blocked by Windows Application Control (`gen_snapshot.exe`) on this PC; the app has no generated code, so it is not needed.
   - Trap: a Play-installed build has a different signature from a local debug build; `flutter run` uninstalls it (and its data) to install.
@@ -35,6 +46,15 @@ Durable facts and decisions. Dates are absolute; times are US Central.
   Bootstrap to the used modules saved only ~45 kB and needs deprecated Sass `@import`, so it was reverted.
 
 ## Constraints and traps
+
+- **Never add keys to `APP_SECRET_KEYS` in `infra/aws/lib/app-stack.ts`.** Changing the secret's
+  `GenerateSecretString` template makes CloudFormation generate a new secret value, wiping every key. A `cdk diff`
+  caught this on 2026-12-30. Add keys by hand: read the secret, merge, then `put-secret-value`.
+- **Always deploy with `-c alarmEmail=<owner email>`.** Without it the diff destroys the alerts SNS subscription.
+- **Auth0 Action secrets cannot be read back,** and a PATCH replaces the whole secret list. `ALLOWED_EMAILS` was
+  re-set explicitly on 2026-12-30 (Action version 2), working from the sign-in logs.
+- **Migration order for data-shape changes:** run `migrate:owners --apply`, deploy, then run it again. It is
+  idempotent and only touches documents without an owner.
 
 - **Auth0 login window left open on Android (fixed 2026-12-29):** `MainActivity` must not have `android:taskAffinity=""` (Flutter template default). Auth0's `AuthenticationActivity` is `singleTask` with the package affinity, so the empty affinity put the sign-in Custom Tab in a second recents task; a leftover "Authorize App" tab stayed, and reopening that card started a second sign-in. Also set on Auth0 app `kavix-learning-mobile`: `skip_non_verifiable_callback_uri_confirmation_prompt: true` (custom-scheme callbacks otherwise show the "Authorize App" consent page). Recorded in the Auth0 vault `tenant-auth-mgmt-it.md`.
 - **Play (2026-12-30):** Kavix Learning 1.0.1 (2) went public 2026-12-28 (store page 200); the transfer to the personal account "Davis Sylvester III" (5565538288124404703) completed 2026-12-30, with YouTube Daily Digest (`ai.dsylvester.digest`, internal testing). Future releases ship from the personal account.

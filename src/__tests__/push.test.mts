@@ -86,11 +86,16 @@ describe('devices and pushes', () => {
     expect((await h.call('DELETE', `/v1/devices/${TOKEN_A}`, undefined, 'auth0|someone-else')).status).toBe(404);
   });
 
-  it('new suggestions push to the owner, and dead tokens are dropped', async () => {
-    const topic = (await (await h.call('POST', '/v1/topics', { name: 'Push topic' })).json()) as { id: string };
+  it('new suggestions push to the topic owner, and dead tokens are dropped', async () => {
+    const topic = (await (await h.call('POST', '/v1/topics', { name: 'Push topic' }, OWNER)).json()) as { id: string };
     tuner.result = { wants: [], avoids: [], refinedQuery: '', suggestions: [{ action: 'add', queryId: null, after: 'extrusion jig build', rationale: 'Liked jigs.' }] };
     await h.container.repos.videos.upsertFound(foundVideo('p1', 1, 'Extrusion jig'), 'topic');
+    // Another user's verdict cannot tune a topic that is not theirs.
     await h.call('POST', '/v1/feedback', { videoId: 'p1', verdict: 'up', topicId: topic.id }, 'auth0|viewer');
+    await Bun.sleep(300);
+    expect(sender.sent).toHaveLength(0);
+
+    await h.call('POST', '/v1/feedback', { videoId: 'p1', verdict: 'up', topicId: topic.id }, OWNER);
     await Bun.sleep(300);
 
     expect(sender.sent).toHaveLength(1);
@@ -98,7 +103,8 @@ describe('devices and pushes', () => {
     expect(await h.container.repos.devices.tokensFor(OWNER)).toEqual([TOKEN_A]);
 
     // The same suggestion again is a duplicate: no new push.
-    await h.call('POST', `/v1/topics/${topic.id}/tuning/run`, undefined, 'auth0|viewer');
+    await h.call('POST', `/v1/topics/${topic.id}/tuning/run`, undefined, OWNER);
     expect(sender.sent).toHaveLength(1);
+    expect((await h.call('POST', `/v1/topics/${topic.id}/tuning/run`, undefined, 'auth0|viewer')).status).toBe(404);
   });
 });

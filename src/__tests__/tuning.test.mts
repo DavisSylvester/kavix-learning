@@ -57,9 +57,9 @@ let topicId = '';
 beforeAll(async () => {
   // Real (short) waits so a second verdict can supersede the first scheduled tune.
   h = await startHarness({ tuner, sleep: async (): Promise<void> => Bun.sleep(150) });
-  const topic = (await (await h.call('POST', '/v1/topics', { name: 'Extrusion tuning' })).json()) as { id: string };
+  const topic = (await (await h.call('POST', '/v1/topics', { name: 'Extrusion tuning' }, 'auth0|tina')).json()) as { id: string };
   topicId = topic.id;
-  await h.call('POST', `/v1/topics/${topicId}/queries`, { queryText: 'aluminum extrusion' });
+  await h.call('POST', `/v1/topics/${topicId}/queries`, { queryText: 'aluminum extrusion' }, 'auth0|tina');
   for (const v of [foundVideo('tu1', 1, 'Extrusion basics for beginners'), foundVideo('tu2', 1, 'Extrusion CNC build')]) {
     await h.container.repos.videos.upsertFound(v, 'topic');
   }
@@ -79,8 +79,8 @@ describe('debounced tuning', () => {
 
     const panel = (await (await h.call('GET', `/v1/topics/${topicId}/tuning`, undefined, 'auth0|tina')).json()) as { profile: { wants: string[]; avoids: string[] } | null };
     expect(panel.profile).toMatchObject({ wants: ['Hands-on builds'], avoids: ['Beginner overviews'] });
-    const other = (await (await h.call('GET', `/v1/topics/${topicId}/tuning`, undefined, 'auth0|someone')).json()) as { profile: unknown };
-    expect(other.profile).toBeNull();
+    // Topics are private: another user cannot see this one's panel.
+    expect((await h.call('GET', `/v1/topics/${topicId}/tuning`, undefined, 'auth0|someone')).status).toBe(404);
   });
 
   it('"tune now" runs without waiting and 404s for unknown topics', async () => {

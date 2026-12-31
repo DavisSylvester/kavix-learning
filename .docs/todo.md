@@ -1,5 +1,12 @@
 ## Open
 
+- [ ] Upload AAB 1.0.2 (3) to Play production — `mobile/build/app/outputs/bundle/release/app-release.aab`, built 2026-12-30 and signed with the upload key; owner uploads it (over the 10 MB browser limit), declares "Device or other IDs" in Data safety, and confirms before review
+- [ ] Reconnect YouTube on the Subscriptions page — the 2026-12-30 05:01 subscription run failed with `invalid_grant` (Google no longer accepts the stored refresh token); needs the owner's Google consent
+- [ ] Decide on davissjoy@gmail.com — refused at Google sign-in 2026-12-30 22:59 CST from the Android app; shows under Manage > Users > Tried to sign in (Let them in / Dismiss)
+- [ ] First live invite — the invite path has not run in prod yet; the first real invite from Manage > Users tests it (owner)
+- [X] Per-user feeds + Manage > Users (invite, revoke, restore, refused sign-ins) — 124 API tests, 44 UI tests, local Playwright 2/2, cloud pages-smoke 1/1
+- [X] Rollout to prod 2026-12-30/31 — M2M `kavix-learning-invites` (token showed the 4 scopes), secret merged (13 keys), Atlas migrated (5 topics, 97 runs, 4,555 run videos…), CDK deployed twice, Action v2 deployed and bound, owner's portal shows the Users tab and the davissjoy request (checked in Chrome)
+
 ## Mobile toolchain upgrade (2026-12-26)
 
 - [X] Auth0 login window stays open after Google sign-in — fixed by removing `taskAffinity=""` from MainActivity (PR `fix/mobile-auth-single-task`) and skipping the consent prompt on the Auth0 app; verified on the USB phone: one task, Chrome tab closes, one login in Auth0 logs

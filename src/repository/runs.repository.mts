@@ -14,7 +14,7 @@ export class RunsRepository {
 
   public constructor(private readonly mongo: MongoDatabase) {}
 
-  public async start(run: Pick<RunDoc, '_id' | 'source' | 'topicId' | 'topicName' | 'publishedAfter'>): Promise<void> {
+  public async start(run: Pick<RunDoc, '_id' | 'ownerId' | 'source' | 'topicId' | 'topicName' | 'publishedAfter'>): Promise<void> {
     await guard('runs.start', async () => {
       await this.mongo.collections.runs.insertOne({
         ...run,
@@ -38,26 +38,27 @@ export class RunsRepository {
     });
   }
 
-  public async lastSuccessFinishedAt(source: VideoSource, topicId: string | null): Promise<Date | null> {
+  public async lastSuccessFinishedAt(ownerId: string, source: VideoSource, topicId: string | null): Promise<Date | null> {
     return guard('runs.lastSuccessFinishedAt', async () => {
       const doc = await this.mongo.collections.runs.findOne(
-        { source, topicId, status: 'success' },
+        { ownerId, source, topicId, status: 'success' },
         { sort: { finishedAt: -1 }, projection: { finishedAt: 1 } },
       );
       return doc?.finishedAt ?? null;
     });
   }
 
-  public async findById(id: string): Promise<Run | null> {
-    return guard('runs.findById', async () => {
-      const doc = await this.mongo.collections.runs.findOne({ _id: id });
+  /** The run only if it belongs to `ownerId`; anyone else's run reads as missing. */
+  public async findOwned(id: string, ownerId: string): Promise<Run | null> {
+    return guard('runs.findOwned', async () => {
+      const doc = await this.mongo.collections.runs.findOne({ _id: id, ownerId });
       return doc ? this.toDomain(doc) : null;
     });
   }
 
   public async list(q: IRunListQuery): Promise<{ runs: Run[]; total: number }> {
     return guard('runs.list', async () => {
-      const filter: Filter<RunDoc> = {};
+      const filter: Filter<RunDoc> = { ownerId: q.ownerId };
       if (q.topicId !== null) filter.topicId = q.topicId;
       if (q.status !== null) filter.status = q.status;
       const [docs, total] = await Promise.all([
@@ -68,11 +69,11 @@ export class RunsRepository {
     });
   }
 
-  public async latestByTopic(): Promise<Map<string, Run>> {
+  public async latestByTopic(ownerId: string): Promise<Map<string, Run>> {
     return guard('runs.latestByTopic', async () => {
       const docs = await this.mongo.collections.runs
         .aggregate<RunDoc>([
-          { $match: { topicId: { $ne: null } } },
+          { $match: { ownerId, topicId: { $ne: null } } },
           { $sort: { startedAt: -1 } },
           { $group: { _id: '$topicId', doc: { $first: '$$ROOT' } } },
           { $replaceRoot: { newRoot: '$doc' } },
@@ -82,23 +83,23 @@ export class RunsRepository {
     });
   }
 
-  /** The most recent run of a source (optionally only successful ones). */
-  public async latestOfSource(source: VideoSource, onlySuccess: boolean): Promise<Run | null> {
+  /** One user's most recent run of a source (optionally only successful ones). */
+  public async latestOfSource(ownerId: string, source: VideoSource, onlySuccess: boolean): Promise<Run | null> {
     return guard('runs.latestOfSource', async () => {
       const doc = await this.mongo.collections.runs.findOne(
-        onlySuccess ? { source, status: 'success' } : { source },
+        onlySuccess ? { ownerId, source, status: 'success' } : { ownerId, source },
         { sort: { startedAt: -1 } },
       );
       return doc ? this.toDomain(doc) : null;
     });
   }
 
-  /** The latest successful run of every topic. */
-  public async latestSuccessPerTopic(): Promise<Run[]> {
+  /** The latest successful run of each of one user's topics. */
+  public async latestSuccessPerTopic(ownerId: string): Promise<Run[]> {
     return guard('runs.latestSuccessPerTopic', async () => {
       const docs = await this.mongo.collections.runs
         .aggregate<RunDoc>([
-          { $match: { source: 'topic', topicId: { $ne: null }, status: 'success' } },
+          { $match: { ownerId, source: 'topic', topicId: { $ne: null }, status: 'success' } },
           { $sort: { startedAt: -1 } },
           { $group: { _id: '$topicId', doc: { $first: '$$ROOT' } } },
           { $replaceRoot: { newRoot: '$doc' } },
@@ -108,13 +109,13 @@ export class RunsRepository {
     });
   }
 
-  public async countStartedBetween(start: Date, end: Date): Promise<number> {
-    return guard('runs.countStartedBetween', async () => this.mongo.collections.runs.countDocuments({ startedAt: { $gte: start, $lt: end } }));
+  public async countStartedBetween(ownerId: string, start: Date, end: Date): Promise<number> {
+    return guard('runs.countStartedBetween', async () => this.mongo.collections.runs.countDocuments({ ownerId, startedAt: { $gte: start, $lt: end } }));
   }
 
-  public async idsStartedBetween(start: Date, end: Date): Promise<string[]> {
+  public async idsStartedBetween(ownerId: string, start: Date, end: Date): Promise<string[]> {
     return guard('runs.idsStartedBetween', async () => {
-      const docs = await this.mongo.collections.runs.find({ startedAt: { $gte: start, $lt: end } }, { projection: { _id: 1 } }).toArray();
+      const docs = await this.mongo.collections.runs.find({ ownerId, startedAt: { $gte: start, $lt: end } }, { projection: { _id: 1 } }).toArray();
       return docs.map((d) => d._id);
     });
   }
@@ -129,13 +130,13 @@ export class RunsRepository {
   }
 
   /** Records that a run found a video. Safe to call twice for the same run + video. */
-  public async attachVideo(runId: string, topicId: string | null, videoId: string, queryText: string): Promise<void> {
+  public async attachVideo(runId: string, ownerId: string, topicId: string | null, videoId: string, queryText: string): Promise<void> {
     await guard('runs.attachVideo', async () => {
       await this.mongo.collections.runVideos.updateOne(
         { runId, videoId },
         {
           $setOnInsert: {
-            runId, topicId, videoId, queryText,
+            runId, ownerId, topicId, videoId, queryText,
             ruleScore: 0, llmScore: 0, finalScore: 0, reason: null, summary: null, tags: [], includedInEmail: false, rankPosition: null,
           },
         },
@@ -170,19 +171,32 @@ export class RunsRepository {
     });
   }
 
-  /** The topic whose run found this video most recently (null for subscription-only videos). */
-  public async latestTopicForVideo(videoId: string): Promise<string | null> {
+  /** Every video one user's runs found (their feed). */
+  public async videoIdsForOwner(ownerId: string): Promise<string[]> {
+    return guard('runs.videoIdsForOwner', async () => {
+      const ids = await this.mongo.collections.runVideos.distinct('videoId', { ownerId });
+      return ids.filter((v): v is string => typeof v === 'string');
+    });
+  }
+
+  /** True when one of the user's runs found the video. */
+  public async ownerHasVideo(ownerId: string, videoId: string): Promise<boolean> {
+    return guard('runs.ownerHasVideo', async () => (await this.mongo.collections.runVideos.countDocuments({ ownerId, videoId }, { limit: 1 })) > 0);
+  }
+
+  /** The user's topic whose run found this video most recently (null for subscription-only videos). */
+  public async latestTopicForVideo(ownerId: string, videoId: string): Promise<string | null> {
     return guard('runs.latestTopicForVideo', async () => {
-      const doc = await this.mongo.collections.runVideos.find({ videoId, topicId: { $ne: null } }).sort({ _id: -1 }).limit(1).next();
+      const doc = await this.mongo.collections.runVideos.find({ ownerId, videoId, topicId: { $ne: null } }).sort({ _id: -1 }).limit(1).next();
       return doc?.topicId ?? null;
     });
   }
 
-  public async videoCountsByTopic(): Promise<Map<string, number>> {
+  public async videoCountsByTopic(ownerId: string): Promise<Map<string, number>> {
     return guard('runs.videoCountsByTopic', async () => {
       const rows = await this.mongo.collections.runVideos
         .aggregate<{ _id: string; count: number }>([
-          { $match: { topicId: { $ne: null } } },
+          { $match: { ownerId, topicId: { $ne: null } } },
           { $group: { _id: { topicId: '$topicId', videoId: '$videoId' } } },
           { $group: { _id: '$_id.topicId', count: { $sum: 1 } } },
         ])
@@ -195,10 +209,9 @@ export class RunsRepository {
     return guard('runs.distinctVideosForRuns', async () => (await this.mongo.collections.runVideos.distinct('videoId', { runId: { $in: runIds } })).length);
   }
 
-  public async deleteVideoEverywhere(videoId: string): Promise<void> {
-    await guard('runs.deleteVideoEverywhere', async () => {
-      await this.mongo.collections.runVideos.deleteMany({ videoId });
-    });
+  /** Takes a video out of one user's runs (other users who found it keep it). */
+  public async deleteVideoForOwner(ownerId: string, videoId: string): Promise<number> {
+    return guard('runs.deleteVideoForOwner', async () => (await this.mongo.collections.runVideos.deleteMany({ ownerId, videoId })).deletedCount);
   }
 
   private toDomain(doc: RunDoc): Run {

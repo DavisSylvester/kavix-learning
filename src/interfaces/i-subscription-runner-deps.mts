@@ -15,9 +15,9 @@ export interface ISubscriptionRunnerDeps {
   videos: VideosRepository;
   runs: RunsRepository;
   preferences: PreferencesRepository;
-  /** Learned per-user taste. The shared runs (and the digest email) follow the owner's taste. */
+  /** Learned per-user taste. A subscription run follows the taste of the user whose subscriptions it reads. */
   taste: TasteRepository;
-  /** Auth0 subject of the owner; empty = no taste applied. */
+  /** Auth0 subject of the admin: only their runs go out by email and Telegram. Empty = everyone's do (development). */
   ownerSub: string;
   overrides: OverridesRepository;
   exclusions: IVideoExclusions;

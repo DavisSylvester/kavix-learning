@@ -1,29 +1,169 @@
-<div class="d-flex align-items-center justify-content-between mb-3">
-  <h2 class="mb-0 fs-5 fw-semibold">Manage blocked items</h2>
-  <button class="btn btn-sm btn-outline-secondary" (click)="load()">Refresh</button>
-</div>
-
-@if (error(); as msg) {
-  <div class="alert alert-danger">{{ msg }}</div>
+@if (isAdmin()) {
+  <ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item">
+      <button class="nav-link" type="button" data-testid="tab-blocks" [class.active]="tab() === 'blocks'" (click)="showTab('blocks')">Blocked items</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" type="button" data-testid="tab-users" [class.active]="tab() === 'users'" (click)="showTab('users')">Users</button>
+    </li>
+  </ul>
 }
 
-@if (loading()) {
-  <div class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></div>
+@if (tab() === 'blocks') {
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h2 class="mb-0 fs-5 fw-semibold">Manage blocked items</h2>
+    <button class="btn btn-sm btn-outline-secondary" (click)="load()">Refresh</button>
+  </div>
+
+  @if (error(); as msg) {
+    <div class="alert alert-danger">{{ msg }}</div>
+  }
+
+  @if (loading()) {
+    <div class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></div>
+  } @else {
+    @for (section of [{ type: 'channel', label: 'Blocked channels' }, { type: 'video', label: 'Blocked videos' }]; track section.type) {
+      <div class="card mb-3" [attr.data-testid]="'blocked-' + section.type">
+        <div class="card-header">{{ section.label }} ({{ ofType(section.type === 'video' ? 'video' : 'channel').length }})</div>
+        @if (ofType(section.type === 'video' ? 'video' : 'channel').length === 0) {
+          <div class="card-body text-muted small">Nothing blocked.</div>
+        } @else {
+          <ul class="list-group list-group-flush">
+            @for (b of ofType(section.type === 'video' ? 'video' : 'channel'); track b.id) {
+              <li class="list-group-item d-flex align-items-center justify-content-between gap-3">
+                <div class="overflow-hidden">
+                  <div class="fw-semibold text-truncate">{{ b.title ?? b.id }}</div>
+                  <div class="small text-muted">{{ b.id }} &middot; blocked {{ b.createdAt | date: 'mediumDate' }}</div>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary" data-testid="unblock" (click)="unblock(b)">Unblock</button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  }
 } @else {
-  @for (section of [{ type: 'channel', label: 'Blocked channels' }, { type: 'video', label: 'Blocked videos' }]; track section.type) {
-    <div class="card mb-3" [attr.data-testid]="'blocked-' + section.type">
-      <div class="card-header">{{ section.label }} ({{ ofType(section.type === 'video' ? 'video' : 'channel').length }})</div>
-      @if (ofType(section.type === 'video' ? 'video' : 'channel').length === 0) {
-        <div class="card-body text-muted small">Nothing blocked.</div>
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h2 class="mb-0 fs-5 fw-semibold">Users</h2>
+    <button class="btn btn-sm btn-outline-secondary" (click)="loadUsers()">Refresh</button>
+  </div>
+  <p class="text-muted small">
+    Invite someone and they can sign in at <span class="fw-semibold">{{ appUrl }}</span> or in the Android app.
+    Each person gets their own topics, videos and digest, starting empty.
+  </p>
+
+  <form class="card mb-3" data-testid="invite-form" (ngSubmit)="invite()">
+    <div class="card-header">Invite someone</div>
+    <div class="card-body">
+      <div class="invite-fields">
+        <div>
+          <label class="form-label small" for="invite-email">Email</label>
+          <input id="invite-email" name="email" type="email" class="form-control" autocomplete="off" required
+                 placeholder="name@example.com" data-testid="invite-email" [(ngModel)]="inviteEmail" />
+        </div>
+        <div>
+          <label class="form-label small" for="invite-name">Name (optional)</label>
+          <input id="invite-name" name="name" type="text" class="form-control" autocomplete="off" maxlength="120"
+                 data-testid="invite-name" [(ngModel)]="inviteName" />
+        </div>
+      </div>
+      <fieldset class="mt-3">
+        <legend class="form-label small mb-1">How they sign in</legend>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="method" id="method-google" value="google" [(ngModel)]="inviteMethod" />
+          <label class="form-check-label" for="method-google">With their Google account</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="method" id="method-password" value="password"
+                 data-testid="method-password" [disabled]="!passwordInvites()" [(ngModel)]="inviteMethod" />
+          <label class="form-check-label" for="method-password">With an email and password (creates an Auth0 account)</label>
+        </div>
+        @if (!passwordInvites()) {
+          <div class="small text-muted mt-1">Email and password invites need the Auth0 Management API client on the server.</div>
+        }
+      </fieldset>
+      <button class="btn btn-danger mt-3" type="submit" data-testid="invite-submit" [disabled]="saving()">
+        {{ saving() ? 'Inviting…' : 'Send invite' }}
+      </button>
+    </div>
+  </form>
+
+  @if (usersError(); as msg) {
+    <div class="alert alert-danger" data-testid="users-error">{{ msg }}</div>
+  }
+  @if (notice(); as msg) {
+    <div class="alert alert-success" data-testid="users-notice">{{ msg }}</div>
+  }
+  @if (passwordLink(); as link) {
+    <div class="alert alert-warning" data-testid="password-link">
+      <div class="fw-semibold mb-1">Set-password link for {{ link.email }}</div>
+      <div class="small mb-2">Send this to them. It works once and expires in 7 days; after setting a password they land on the sign-in page.</div>
+      <div class="input-group input-group-sm">
+        <input class="form-control font-monospace" type="text" readonly [value]="link.url" aria-label="Set-password link" />
+        <button class="btn btn-outline-dark" type="button" (click)="copyLink()">{{ copied() ? 'Copied' : 'Copy' }}</button>
+      </div>
+    </div>
+  }
+
+  @if (requests().length > 0) {
+    <div class="card mb-3" data-testid="access-requests">
+      <div class="card-header">Tried to sign in ({{ requests().length }})</div>
+      <div class="card-body py-2 small text-muted">These people tried to sign in with Google but are not invited. Let them in, or dismiss them; a dismissed person shows again if they try again.</div>
+      <ul class="list-group list-group-flush">
+        @for (r of requests(); track r.email) {
+          <li class="list-group-item user-row" [attr.data-testid]="'request-' + r.email">
+            <div class="overflow-hidden">
+              <div class="fw-semibold text-truncate">{{ r.email }}</div>
+              <div class="small text-muted">
+                {{ r.attempts }} {{ r.attempts === 1 ? 'attempt' : 'attempts' }} &middot; last tried {{ r.lastAt | date: 'medium' }}
+              </div>
+            </div>
+            <div class="user-actions">
+              <button class="btn btn-sm btn-success" type="button" data-testid="let-in" [disabled]="saving()" (click)="letIn(r)">Let them in</button>
+              <button class="btn btn-sm btn-outline-secondary" type="button" data-testid="dismiss-request" (click)="dismissRequest(r)">Dismiss</button>
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  @if (usersLoading()) {
+    <div class="text-center py-4"><div class="spinner-border text-danger" role="status"></div></div>
+  } @else {
+    <div class="card" data-testid="users-list">
+      <div class="card-header">People ({{ invites().length }})</div>
+      @if (invites().length === 0) {
+        <div class="card-body text-muted small">Nobody invited yet. You always have access as the owner.</div>
       } @else {
         <ul class="list-group list-group-flush">
-          @for (b of ofType(section.type === 'video' ? 'video' : 'channel'); track b.id) {
-            <li class="list-group-item d-flex align-items-center justify-content-between gap-3">
+          @for (u of invites(); track u.email) {
+            <li class="list-group-item user-row" [attr.data-testid]="'user-' + u.email">
               <div class="overflow-hidden">
-                <div class="fw-semibold text-truncate">{{ b.title ?? b.id }}</div>
-                <div class="small text-muted">{{ b.id }} &middot; blocked {{ b.createdAt | date: 'mediumDate' }}</div>
+                <div class="fw-semibold text-truncate">{{ u.name ?? u.email }}</div>
+                <div class="small text-muted text-truncate">
+                  @if (u.name) { {{ u.email }} &middot; }
+                  {{ methodLabel(u) }} &middot; invited {{ u.invitedAt | date: 'mediumDate' }}
+                  @if (u.lastSeenAt) { &middot; last used {{ u.lastSeenAt | date: 'medium' }} }
+                </div>
               </div>
-              <button class="btn btn-sm btn-outline-secondary" data-testid="unblock" (click)="unblock(b)">Unblock</button>
+              <span class="badge {{ statusClass(u) }}">{{ statusLabel(u) }}</span>
+              <div class="user-actions">
+                @if (u.status === 'active') {
+                  @if (u.method === 'password' && passwordInvites()) {
+                    <button class="btn btn-sm btn-outline-secondary" type="button" (click)="newPasswordLink(u)">New set-password link</button>
+                  }
+                  @if (confirmRevoke() === u.email) {
+                    <button class="btn btn-sm btn-danger" type="button" data-testid="revoke-confirm" (click)="revoke(u)">Yes, revoke</button>
+                    <button class="btn btn-sm btn-link" type="button" (click)="cancelRevoke()">Cancel</button>
+                  } @else {
+                    <button class="btn btn-sm btn-outline-danger" type="button" data-testid="revoke" (click)="revoke(u)">Revoke</button>
+                  }
+                } @else {
+                  <button class="btn btn-sm btn-outline-success" type="button" data-testid="restore" (click)="restore(u)">Restore access</button>
+                }
+              </div>
             </li>
           }
         </ul>

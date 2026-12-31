@@ -23,7 +23,7 @@ export class QuotaGuard {
 
   public async status(): Promise<QuotaStatus> {
     const today = await this.ledger.today();
-    const topics = await this.topics.list();
+    const topics = await this.topics.list(null);
     const activeQueries = topics.filter((t) => t.isActive).reduce((n, t) => n + t.queries.filter((q) => q.isActive).length, 0);
     const reserve = activeQueries * 200 + RESERVE_BUFFER;
     const base = { used: today.used, refines: today.refines, cap: this.dailyCap, reserve, dailyQuota: this.dailyQuota };

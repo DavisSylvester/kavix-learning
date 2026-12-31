@@ -1,6 +1,6 @@
 import type { IGoogleOAuth, IYouTubeUserClient } from '../interfaces/index.mjs';
 import type { Run } from '../types/index.mjs';
-import type { OAuthTokensRepository } from '../repository/oauth-tokens.repository.mjs';
+import { youtubeTokenId, type OAuthTokensRepository } from '../repository/oauth-tokens.repository.mjs';
 import type { RunsRepository } from '../repository/runs.repository.mjs';
 import type { QueueRepository } from '../repository/queue.repository.mjs';
 import type { OAuthStateSigner } from '../auth/oauth-state-signer.mjs';
@@ -11,10 +11,10 @@ const CHANNEL_COUNT_TTL_MS: number = 10 * 60 * 1000;
 
 export type CallbackResult = 'connected' | 'invalid-state' | 'no-refresh-token' | 'failed';
 
-/** The user's YouTube account: connecting it (Google OAuth), unsubscribing and turning the queue into a playlist. */
+/** Each user's YouTube account: connecting it (Google OAuth), unsubscribing and turning the queue into a playlist. */
 export class YouTubeAccountService {
 
-  private cachedCount: { value: number; at: number } | null = null;
+  private readonly cachedCounts: Map<string, { value: number; at: number }> = new Map();
 
   public constructor(
     private readonly tokens: OAuthTokensRepository,
@@ -25,17 +25,18 @@ export class YouTubeAccountService {
     private readonly queue: QueueRepository,
   ) {}
 
-  public connectUrl(): string {
-    return this.oauth.buildAuthUrl(this.signer.create());
+  public connectUrl(userId: string): string {
+    return this.oauth.buildAuthUrl(this.signer.create(userId));
   }
 
   public async handleCallback(code: string, state: string): Promise<CallbackResult> {
-    if (!this.signer.verify(state)) return 'invalid-state';
+    const userId = this.signer.verify(state);
+    if (!userId) return 'invalid-state';
     try {
       const { refreshToken, scope } = await this.oauth.exchangeCode(code);
       if (!refreshToken) return 'no-refresh-token';
-      await this.tokens.save('youtube', refreshToken, scope);
-      this.cachedCount = null;
+      await this.tokens.save(youtubeTokenId(userId), refreshToken, scope);
+      this.cachedCounts.delete(userId);
       logger.info('YouTube account connected', { scope });
       return 'connected';
     } catch (err: unknown) {
@@ -44,31 +45,31 @@ export class YouTubeAccountService {
     }
   }
 
-  public async status(): Promise<{ connected: boolean; channelCount: number | null; lastRun: Run | null }> {
-    const connected = (await this.tokens.get('youtube')) !== null;
-    const lastRun = await this.runs.latestOfSource('subscription', false);
+  public async status(userId: string): Promise<{ connected: boolean; channelCount: number | null; lastRun: Run | null }> {
+    const connected = (await this.tokens.get(youtubeTokenId(userId))) !== null;
+    const lastRun = await this.runs.latestOfSource(userId, 'subscription', false);
     if (!connected) return { connected, channelCount: null, lastRun };
-    return { connected, channelCount: await this.channelCount(), lastRun };
+    return { connected, channelCount: await this.channelCount(userId), lastRun };
   }
 
-  /** Unsubscribes from a channel. False when the user is not subscribed to it. */
-  public async unsubscribe(channelId: string): Promise<boolean> {
-    await this.requireConnected();
-    const removed = await this.client.unsubscribe(channelId);
-    if (removed) this.cachedCount = null;
+  /** Unsubscribes the user from a channel. False when they are not subscribed to it. */
+  public async unsubscribe(userId: string, channelId: string): Promise<boolean> {
+    await this.requireConnected(userId);
+    const removed = await this.client.unsubscribe(userId, channelId);
+    if (removed) this.cachedCounts.delete(userId);
     return removed;
   }
 
   /** Creates a private playlist from the user's queue, in queue order. Null when the queue is empty. */
   public async createPlaylist(userId: string, title: string | null): Promise<{ playlistId: string; url: string; added: number } | null> {
-    await this.requireConnected();
+    await this.requireConnected(userId);
     const items = await this.queue.list(userId);
     if (items.length === 0) return null;
-    const { playlistId } = await this.client.createPlaylist(title ?? `Kavix Learning ${new Date().toISOString().slice(0, 10)}`);
+    const { playlistId } = await this.client.createPlaylist(userId, title ?? `Kavix Learning ${new Date().toISOString().slice(0, 10)}`);
     let added = 0;
     for (const item of items) {
       try {
-        await this.client.addToPlaylist(playlistId, item.videoId);
+        await this.client.addToPlaylist(userId, playlistId, item.videoId);
         added++;
       } catch (err: unknown) {
         logger.warn('Could not add video to playlist', { videoId: item.videoId, err: err instanceof Error ? err.message : String(err) });
@@ -77,15 +78,16 @@ export class YouTubeAccountService {
     return { playlistId, url: `https://www.youtube.com/playlist?list=${playlistId}`, added };
   }
 
-  private async requireConnected(): Promise<void> {
-    if ((await this.tokens.get('youtube')) === null) throw new NotConnectedError();
+  private async requireConnected(userId: string): Promise<void> {
+    if ((await this.tokens.get(youtubeTokenId(userId))) === null) throw new NotConnectedError();
   }
 
-  private async channelCount(): Promise<number | null> {
-    if (this.cachedCount && Date.now() - this.cachedCount.at < CHANNEL_COUNT_TTL_MS) return this.cachedCount.value;
+  private async channelCount(userId: string): Promise<number | null> {
+    const cached = this.cachedCounts.get(userId);
+    if (cached && Date.now() - cached.at < CHANNEL_COUNT_TTL_MS) return cached.value;
     try {
-      const value = (await this.client.listSubscriptions()).length;
-      this.cachedCount = { value, at: Date.now() };
+      const value = (await this.client.listSubscriptions(userId)).length;
+      this.cachedCounts.set(userId, { value, at: Date.now() });
       return value;
     } catch (err: unknown) {
       logger.warn('Could not count subscriptions', { err: err instanceof Error ? err.message : String(err) });

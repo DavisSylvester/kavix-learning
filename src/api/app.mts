@@ -16,6 +16,7 @@ import { blocksRoutes } from './routes/blocks.routes.mjs';
 import { digestRoutes } from './routes/digest.routes.mjs';
 import { youtubeRoutes } from './routes/youtube.routes.mjs';
 import { oauthRoutes } from './routes/oauth.routes.mjs';
+import { accessCheckRoutes, adminRoutes } from './routes/admin.routes.mjs';
 import { logger } from '../config/logger.mjs';
 import { NotConnectedError, RepositoryError } from '../errors/index.mjs';
 
@@ -32,7 +33,8 @@ export function createApp(c: Container) {
     .use(queueRoutes(c.queue, c.verifier))
     .use(blocksRoutes(c.blocks, c.verifier))
     .use(digestRoutes(c.digest, c.verifier))
-    .use(youtubeRoutes(c.account, c.subscriptionRunner, c.verifier));
+    .use(youtubeRoutes(c.account, c.subscriptionRunner, c.verifier))
+    .use(adminRoutes(c.invites, c.access, c.verifier));
 
   return new Elysia()
     .use(originVerifyPlugin(c.env.ORIGIN_VERIFY_VALUE))
@@ -65,11 +67,13 @@ export function createApp(c: Container) {
       if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !c.links.verify(query.v, query.t, rating, query.s)) {
         return status(400, '<p>This rating link is not valid.</p>');
       }
-      const saved = await c.ratings.submit(query.v, rating, query.t || null, null, c.env.OWNER_SUB || null);
+      // Digest emails go only to the admin, so their one-click ratings are the admin's.
+      const ownerSub = c.access.ownerSub;
+      const saved = await c.ratings.submit(query.v, rating, query.t || null, null, ownerSub || null);
       if (!saved) return status(404, '<p>That video is no longer in your digest.</p>');
       const verdict = rating >= 4 ? 'up' : rating <= 2 ? 'down' : null;
-      if (verdict && c.env.OWNER_SUB) {
-        await c.feedback.submit({ sub: c.env.OWNER_SUB, email: null }, { videoId: query.v, verdict, topicId: query.t || null, surface: 'email' });
+      if (verdict && ownerSub) {
+        await c.feedback.submit({ sub: ownerSub, email: null }, { videoId: query.v, verdict, topicId: query.t || null, surface: 'email' });
       }
       return `<p>Thanks, ${verdict === 'up' ? 'more like this' : verdict === 'down' ? 'less like this' : 'noted'}.</p><p><a href="${c.env.WEB_BASE_URL}">Open Kavix Learning</a></p>`;
     }, {
@@ -77,6 +81,7 @@ export function createApp(c: Container) {
       detail: { tags: ['Ratings'], summary: 'One-click rating from a digest email (HMAC-signed link, no sign-in)' },
     })
     .use(oauthRoutes(c.account))
+    .use(accessCheckRoutes(c.access, c.env.ACCESS_CHECK_SECRET))
     .use(workerRoutes(c.worker, c.env.WORKER_MODE))
     .use(v1);
 }

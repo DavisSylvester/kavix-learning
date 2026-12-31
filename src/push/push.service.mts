@@ -8,8 +8,6 @@ export class PushService {
   public constructor(
     private readonly sender: IPushSender,
     private readonly devices: DevicesRepository,
-    /** Suggestions need the owner's review, so they go to the owner's phones. */
-    private readonly ownerSub: string,
   ) {}
 
   public get enabled(): boolean {
@@ -24,10 +22,10 @@ export class PushService {
     return this.devices.remove(token, userId);
   }
 
-  /** "New tuning suggestions" for a topic, to the owner. Returns how many devices got it. */
-  public async newSuggestions(topicId: string, topicName: string, count: number): Promise<number> {
-    if (!this.ownerSub || count <= 0) return 0;
-    return this.toUser(this.ownerSub, {
+  /** "New tuning suggestions" for a topic, to the topic's owner (they decide). Returns how many devices got it. */
+  public async newSuggestions(ownerId: string, topicId: string, topicName: string, count: number): Promise<number> {
+    if (!ownerId || count <= 0) return 0;
+    return this.toUser(ownerId, {
       title: `${topicName}: ${count} suggested change${count === 1 ? '' : 's'}`,
       body: 'The AI has ideas for this topic\'s searches. Tap to review.',
       data: { kind: 'suggestions', topicId },

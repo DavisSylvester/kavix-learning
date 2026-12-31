@@ -23,7 +23,7 @@ export class JobWorker {
         await this.runner.runPrepared(job.runId, job.topicId, new Date(job.publishedAfter));
         break;
       case 'subscription':
-        await this.subscriptionRunner.runPrepared(job.runId, new Date(job.publishedAfter));
+        await this.subscriptionRunner.runPrepared(job.runId, job.userId, new Date(job.publishedAfter));
         break;
       case 'daily':
         await this.daily();

@@ -7,7 +7,7 @@ import type { ITopicRunnerDeps } from '../interfaces/index.mjs';
 const DAY = 24 * 3600 * 1000;
 const now = new Date('2026-12-21T12:00:00.000Z');
 const runner = new TopicRunnerService({} as unknown as ITopicRunnerDeps);
-const topic = (maxAgeDays: number | null): Topic => ({ id: 't', name: 'T', slug: 't', isActive: true, maxAgeDays, queries: [], createdAt: now.toISOString() });
+const topic = (maxAgeDays: number | null): Topic => ({ id: 't', ownerId: 'auth0|tester', name: 'T', slug: 't', isActive: true, maxAgeDays, queries: [], createdAt: now.toISOString() });
 
 describe('publishedAfterFor', () => {
   it('first run with no limit searches the last day', () => {

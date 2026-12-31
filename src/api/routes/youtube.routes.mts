@@ -9,17 +9,17 @@ import { authPlugin } from '../auth.plugin.mjs';
 export function youtubeRoutes(account: YouTubeAccountService, runner: SubscriptionRunnerService, verifier: ITokenVerifier) {
   return new Elysia({ detail: { tags: ['Subscriptions'] } })
     .use(authPlugin(verifier))
-    .get('/subscriptions/status', () => account.status(), { auth: true, detail: { summary: 'Is YouTube connected, how many channels, and the last subscription run' } })
-    .post('/subscriptions/connect', () => ({ authUrl: account.connectUrl() }), {
+    .get('/subscriptions/status', ({ user }) => account.status(user.sub), { auth: true, detail: { summary: 'Is YouTube connected, how many channels, and the last subscription run' } })
+    .post('/subscriptions/connect', ({ user }) => ({ authUrl: account.connectUrl(user.sub) }), {
       auth: true,
       detail: { summary: 'Start connecting a YouTube account: open the returned URL in a browser' },
     })
-    .post('/subscriptions/run', async ({ status }) => {
-      const started = await runner.start();
+    .post('/subscriptions/run', async ({ user, status }) => {
+      const started = await runner.start(user.sub);
       return started ? status(202, started) : status(409, { error: 'YouTube is not connected' });
     }, { auth: true, detail: { summary: 'Fetch, rank and send the subscription digest now (runs in the background; poll GET /runs/:id)' } })
-    .post('/channels/:channelId/unsubscribe', async ({ params, status }) =>
-      (await account.unsubscribe(params.channelId)) ? { success: true } : status(404, { error: 'Not subscribed to that channel' }), {
+    .post('/channels/:channelId/unsubscribe', async ({ params, user, status }) =>
+      (await account.unsubscribe(user.sub, params.channelId)) ? { success: true } : status(404, { error: 'Not subscribed to that channel' }), {
       auth: true,
       detail: { summary: 'Unsubscribe from a channel on YouTube' },
     })

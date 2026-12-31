@@ -1,6 +1,6 @@
 import { auth as googleAuth, youtube, type youtube_v3 } from '@googleapis/youtube';
 import type { IFoundVideo, ISubscription, IYouTubeUserClient } from '../interfaces/index.mjs';
-import type { OAuthTokensRepository } from '../repository/oauth-tokens.repository.mjs';
+import { youtubeTokenId, type OAuthTokensRepository } from '../repository/oauth-tokens.repository.mjs';
 import { NotConnectedError } from '../errors/index.mjs';
 import { logger } from '../config/logger.mjs';
 import { decodeEntities, parseIsoDurationSeconds } from './youtube-search.client.mjs';
@@ -8,7 +8,7 @@ import { decodeEntities, parseIsoDurationSeconds } from './youtube-search.client
 const CHANNEL_BATCH: number = 10;
 const UPLOADS_PER_CHANNEL: number = 10;
 
-/** The user's YouTube account through Google OAuth (refresh token stored in MongoDB). */
+/** Each user's YouTube account through Google OAuth (one refresh token per user, stored in MongoDB). */
 export class YouTubeUserClient implements IYouTubeUserClient {
 
   public constructor(
@@ -18,8 +18,8 @@ export class YouTubeUserClient implements IYouTubeUserClient {
     private readonly tokens: OAuthTokensRepository,
   ) {}
 
-  public async listSubscriptions(): Promise<ISubscription[]> {
-    const youtube = await this.youtube();
+  public async listSubscriptions(userId: string): Promise<ISubscription[]> {
+    const youtube = await this.youtube(userId);
     const subs: ISubscription[] = [];
     let pageToken: string | undefined = undefined;
     do {
@@ -37,8 +37,8 @@ export class YouTubeUserClient implements IYouTubeUserClient {
     return subs;
   }
 
-  public async listUploads(subscriptions: ISubscription[], since: Date): Promise<IFoundVideo[]> {
-    const youtube = await this.youtube();
+  public async listUploads(userId: string, subscriptions: ISubscription[], since: Date): Promise<IFoundVideo[]> {
+    const youtube = await this.youtube(userId);
     const found: IFoundVideo[] = [];
     for (let i = 0; i < subscriptions.length; i += CHANNEL_BATCH) {
       const batch = subscriptions.slice(i, i + CHANNEL_BATCH);
@@ -48,8 +48,8 @@ export class YouTubeUserClient implements IYouTubeUserClient {
     return found;
   }
 
-  public async unsubscribe(channelId: string): Promise<boolean> {
-    const youtube = await this.youtube();
+  public async unsubscribe(userId: string, channelId: string): Promise<boolean> {
+    const youtube = await this.youtube(userId);
     const res = await youtube.subscriptions.list({ part: ['snippet'], mine: true, forChannelId: channelId });
     const id = res.data.items?.[0]?.id;
     if (!id) return false;
@@ -58,8 +58,8 @@ export class YouTubeUserClient implements IYouTubeUserClient {
     return true;
   }
 
-  public async createPlaylist(title: string): Promise<{ playlistId: string }> {
-    const youtube = await this.youtube();
+  public async createPlaylist(userId: string, title: string): Promise<{ playlistId: string }> {
+    const youtube = await this.youtube(userId);
     const res = await youtube.playlists.insert({
       part: ['snippet', 'status'],
       requestBody: { snippet: { title, description: 'Created by Kavix Learning' }, status: { privacyStatus: 'private' } },
@@ -69,16 +69,16 @@ export class YouTubeUserClient implements IYouTubeUserClient {
     return { playlistId };
   }
 
-  public async addToPlaylist(playlistId: string, videoId: string): Promise<void> {
-    const youtube = await this.youtube();
+  public async addToPlaylist(userId: string, playlistId: string, videoId: string): Promise<void> {
+    const youtube = await this.youtube(userId);
     await youtube.playlistItems.insert({
       part: ['snippet'],
       requestBody: { snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } },
     });
   }
 
-  private async youtube(): Promise<youtube_v3.Youtube> {
-    const token = await this.tokens.get('youtube');
+  private async youtube(userId: string): Promise<youtube_v3.Youtube> {
+    const token = await this.tokens.get(youtubeTokenId(userId));
     if (!token) throw new NotConnectedError();
     const auth = new googleAuth.OAuth2(this.clientId, this.clientSecret, this.redirectUri);
     auth.setCredentials({ refresh_token: token.refreshToken });

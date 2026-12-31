@@ -11,6 +11,8 @@ export const TopicJobSchema = Type.Object({
 export const SubscriptionJobSchema = Type.Object({
   type: Type.Literal('subscription'),
   runId: Type.String({ minLength: 1 }),
+  /** The user whose subscriptions are read. */
+  userId: Type.String({ minLength: 1 }),
   publishedAfter: Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T' }),
 });
 

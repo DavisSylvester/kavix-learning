@@ -9,16 +9,16 @@ const BlockType = t.Union([t.Literal('video'), t.Literal('channel')]);
 export function blocksRoutes(svc: BlocksService, verifier: ITokenVerifier) {
   return new Elysia({ detail: { tags: ['Curation'] } })
     .use(authPlugin(verifier))
-    .get('/blocks', () => svc.list(), { auth: true, detail: { summary: 'Blocked videos and channels' } })
-    .post('/blocks', async ({ body, status }) => {
-      await svc.add(body.type, body.id, body.title ?? null);
+    .get('/blocks', ({ user }) => svc.list(user.sub), { auth: true, detail: { summary: "The caller's blocked videos and channels" } })
+    .post('/blocks', async ({ body, user, status }) => {
+      await svc.add(user.sub, body.type, body.id, body.title ?? null);
       return status(201, { success: true });
     }, {
       auth: true,
       body: t.Object({ type: BlockType, id: t.String({ minLength: 1, maxLength: 64 }), title: t.Optional(t.Union([t.String({ maxLength: 300 }), t.Null()])) }),
       detail: { summary: 'Block a video or a whole channel (idempotent)' },
     })
-    .delete('/blocks/:type/:id', async ({ params, status }) => ((await svc.remove(params.type, params.id)) ? { success: true } : status(404, { error: 'Not blocked' })), {
+    .delete('/blocks/:type/:id', async ({ params, user, status }) => ((await svc.remove(user.sub, params.type, params.id)) ? { success: true } : status(404, { error: 'Not blocked' })), {
       auth: true,
       params: t.Object({ type: BlockType, id: t.String() }),
       detail: { summary: 'Unblock a video or channel' },

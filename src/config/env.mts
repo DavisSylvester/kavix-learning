@@ -25,6 +25,13 @@ export const EnvSchema = Type.Object({
 
   AUTH0_DOMAIN: Type.String({ default: 'auth-mgmt-it.us.auth0.com' }),
   AUTH0_AUDIENCE: Type.String({ default: 'https://api.youtube-digest.local' }),
+  /** Confidential M2M client for the Auth0 Management API (server only). Empty = no email/password invites and no Auth0 blocking on revoke. */
+  AUTH0_MGMT_CLIENT_ID: Type.String({ default: '' }),
+  AUTH0_MGMT_CLIENT_SECRET: Type.String({ default: '' }),
+  /** The invite-only Auth0 database connection that email/password invites are created in. */
+  AUTH0_DB_CONNECTION: Type.String({ default: 'youtube-digest-users' }),
+  /** Shared secret the Auth0 post-login Action sends to POST /v1/access/check. Empty = that route is off. */
+  ACCESS_CHECK_SECRET: Type.String({ default: '' }),
 
   RESEND_API_KEY: Type.String({ default: '' }),
   EMAIL_FROM: Type.String({ default: '' }),
@@ -33,7 +40,11 @@ export const EnvSchema = Type.Object({
   WEB_BASE_URL: Type.String({ default: 'http://localhost:4200' }),
   /** HMAC secret for the one-click rating links in digest emails. Empty = links disabled. */
   RATING_LINK_SECRET: Type.String({ default: '' }),
-  /** Auth0 subject of the owner. The shared runs and the digest email follow this user's taste; only they approve query changes. */
+  /**
+   * Auth0 subject of the admin: they manage invites, and only their digests go out by email and Telegram. More
+   * subjects may follow, comma-separated: the admin's other sign-ins, which share the admin's feed. Empty = no
+   * admin (development: everyone may manage users and every digest is sent).
+   */
   OWNER_SUB: Type.String({ default: '' }),
   /** Wait this long after a verdict before tuning the topic (more verdicts in the window merge into one tune). */
   TUNE_DEBOUNCE_MS: Type.Number({ default: 120000 }),

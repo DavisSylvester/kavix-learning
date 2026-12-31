@@ -9,8 +9,8 @@ export type DecideOutcome =
   | { status: 'forbidden' | 'not_found' | 'already_decided' | 'query_gone' };
 
 /**
- * Query suggestions: the tuner proposes, the topic's owner approves. Queries stay shared, so other
- * users' feedback feeds the owner's suggestions (owner's decision, 2026-12-25).
+ * Query suggestions: the tuner proposes, the topic's owner approves. Each user has their own topics,
+ * so the person deciding is the one whose feedback led to the suggestion.
  */
 export class SuggestionsService {
 
@@ -18,12 +18,11 @@ export class SuggestionsService {
     private readonly suggestions: QuerySuggestionsRepository,
     private readonly topicsRepo: TopicsRepository,
     private readonly topics: TopicsService,
-    /** Auth0 subject of the owner. Empty = anyone may decide (local development). */
-    private readonly ownerSub: string,
   ) {}
 
-  public canDecide(userId: string): boolean {
-    return this.ownerSub === '' || userId === this.ownerSub;
+  /** Only the topic's owner changes its queries. */
+  public canDecide(userId: string, topic: Topic): boolean {
+    return topic.ownerId === userId;
   }
 
   /** Saves the tuner's suggestions as pending (duplicates and recently rejected ideas are skipped). */
@@ -53,11 +52,12 @@ export class SuggestionsService {
     return this.suggestions.pendingForTopic(topicId);
   }
 
-  /** Accepts (and applies) or rejects a suggestion. Only the owner may decide. */
+  /** Accepts (and applies) or rejects a suggestion. Only the topic's owner may decide; anyone else's reads as missing. */
   public async decide(userId: string, id: string, accept: boolean): Promise<DecideOutcome> {
-    if (!this.canDecide(userId)) return { status: 'forbidden' };
     const s = await this.suggestions.find(id);
     if (!s) return { status: 'not_found' };
+    const owner = await this.topicsRepo.findById(s.topicId);
+    if (!owner || !this.canDecide(userId, owner)) return { status: 'not_found' };
     if (s.status !== 'pending') return { status: 'already_decided' };
     if (!accept) {
       await this.suggestions.decide(id, 'rejected', userId);
@@ -76,16 +76,16 @@ export class SuggestionsService {
     const query = s.queryId ? topic.queries.find((q) => q.id === s.queryId) : undefined;
     switch (s.action) {
       case 'add':
-        return s.after !== null && (await this.topics.addQuery(topic.id, s.after, 1)) !== null;
+        return s.after !== null && (await this.topics.addQuery(topic.ownerId, topic.id, s.after, 1)) !== null;
       case 'replace':
-        return query !== undefined && s.after !== null && (await this.topics.updateQuery(query.id, s.after, query.priority)) !== null;
+        return query !== undefined && s.after !== null && (await this.topics.updateQuery(topic.ownerId, query.id, s.after, query.priority)) !== null;
       case 'deactivate':
-        return query !== undefined && (await this.topics.setQueryActive(query.id, false)) !== null;
+        return query !== undefined && (await this.topics.setQueryActive(topic.ownerId, query.id, false)) !== null;
       case 'add_exclusion': {
         if (!query || !s.after) return false;
         const word = s.after.replace(/^-+/, '').trim();
         const text = new RegExp(`(^|\\s)-${escapeRegex(word)}(\\s|$)`, 'i').test(query.queryText) ? query.queryText : `${query.queryText} -${word}`;
-        return (await this.topics.updateQuery(query.id, text, query.priority)) !== null;
+        return (await this.topics.updateQuery(topic.ownerId, query.id, text, query.priority)) !== null;
       }
     }
   }

@@ -23,56 +23,59 @@ export class TopicsService {
     private readonly suggestions: QuerySuggestionsRepository,
   ) {}
 
-  public async list(): Promise<{ data: TopicWithStats[]; count: number }> {
-    const [topics, counts, lastRuns] = await Promise.all([this.topics.list(), this.runs.videoCountsByTopic(), this.runs.latestByTopic()]);
+  /** The caller's topics. */
+  public async list(ownerId: string): Promise<{ data: TopicWithStats[]; count: number }> {
+    const [topics, counts, lastRuns] = await Promise.all([this.topics.list(ownerId), this.runs.videoCountsByTopic(ownerId), this.runs.latestByTopic(ownerId)]);
     const data = topics.map((t) => ({ ...t, videoCount: counts.get(t.id) ?? 0, lastRun: lastRuns.get(t.id) ?? null }));
     return { data, count: data.length };
   }
 
-  public async get(id: string): Promise<Topic | null> {
-    return this.topics.findById(id);
+  public async get(ownerId: string, id: string): Promise<Topic | null> {
+    return this.topics.findOwned(id, ownerId);
   }
 
-  public async create(name: string, maxAgeDays: number | null): Promise<Topic> {
+  public async create(ownerId: string, name: string, maxAgeDays: number | null): Promise<Topic> {
     const base = slugify(name) || 'topic';
     let slug = base;
     for (let n = 2; await this.topics.slugExists(slug); n++) slug = `${base}-${n}`;
-    return this.topics.create(name.trim(), slug, maxAgeDays);
+    return this.topics.create(ownerId, name.trim(), slug, maxAgeDays);
   }
 
-  public async update(id: string, changes: { name?: string; isActive?: boolean; maxAgeDays?: number | null }): Promise<Topic | null> {
+  public async update(ownerId: string, id: string, changes: { name?: string; isActive?: boolean; maxAgeDays?: number | null }): Promise<Topic | null> {
     const clean: { name?: string; isActive?: boolean; maxAgeDays?: number | null } = {};
     if (changes.name !== undefined) clean.name = changes.name.trim();
     if (changes.isActive !== undefined) clean.isActive = changes.isActive;
     if (changes.maxAgeDays !== undefined) clean.maxAgeDays = changes.maxAgeDays;
-    return this.topics.update(id, clean);
+    return this.topics.update(id, ownerId, clean);
   }
 
-  /** Deletes the topic and its runs, ratings and learned preferences. Videos stay (other topics may share them). */
-  public async delete(id: string): Promise<boolean> {
-    const deleted = await this.topics.delete(id);
+  /** Deletes the caller's topic and its runs, ratings and learned preferences. Videos stay (other topics may share them). */
+  public async delete(ownerId: string, id: string): Promise<boolean> {
+    const deleted = await this.topics.delete(id, ownerId);
     if (!deleted) return false;
     await Promise.all([this.runs.deleteForTopic(id), this.ratings.deleteForTopic(id), this.preferences.deleteForTopic(id), this.profiles.deleteForTopic(id), this.picks.deleteForTopic(id), this.suggestions.deleteForTopic(id)]);
     return true;
   }
 
-  public async addQuery(topicId: string, queryText: string, priority: number): Promise<TopicQuery | null> {
-    return this.topics.addQuery(topicId, queryText.trim(), priority);
+  public async addQuery(ownerId: string, topicId: string, queryText: string, priority: number): Promise<TopicQuery | null> {
+    return this.topics.addQuery(topicId, ownerId, queryText.trim(), priority);
   }
 
-  public async updateQuery(queryId: string, queryText: string, priority: number): Promise<TopicQuery | null> {
-    return this.topics.updateQuery(queryId, { queryText: queryText.trim(), priority });
+  public async updateQuery(ownerId: string, queryId: string, queryText: string, priority: number): Promise<TopicQuery | null> {
+    return this.topics.updateQuery(queryId, ownerId, { queryText: queryText.trim(), priority });
   }
 
-  public async setQueryActive(queryId: string, isActive: boolean): Promise<TopicQuery | null> {
-    return this.topics.updateQuery(queryId, { isActive });
+  public async setQueryActive(ownerId: string, queryId: string, isActive: boolean): Promise<TopicQuery | null> {
+    return this.topics.updateQuery(queryId, ownerId, { isActive });
   }
 
-  public async deleteQuery(queryId: string): Promise<boolean> {
-    return this.topics.deleteQuery(queryId);
+  public async deleteQuery(ownerId: string, queryId: string): Promise<boolean> {
+    return this.topics.deleteQuery(queryId, ownerId);
   }
 
-  public async startSearch(topicId: string): Promise<{ runId: string } | null> {
+  /** Starts a search of the caller's topic. Null when it is not theirs (or does not exist). */
+  public async startSearch(ownerId: string, topicId: string): Promise<{ runId: string } | null> {
+    if (!(await this.topics.findOwned(topicId, ownerId))) return null;
     return this.runner.start(topicId);
   }
 }

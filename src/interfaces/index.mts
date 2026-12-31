@@ -33,3 +33,5 @@ export type { IRefineDeps } from './i-refine-deps.mjs';
 export type { IWeeklyDeps } from './i-weekly-deps.mjs';
 export type { IPushMessage } from './i-push-message.mjs';
 export type { IPushSender } from './i-push-sender.mjs';
+export type { IAuth0Admin } from './i-auth0-admin.mjs';
+export type { IAccessChecker } from './i-access-checker.mjs';

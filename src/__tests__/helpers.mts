@@ -5,19 +5,19 @@ import { MongoDatabase } from '../repository/mongo.mjs';
 import { buildContainer, type Container, type ContainerOverrides } from '../container.mjs';
 import { createApp } from '../api/app.mjs';
 import { JwksTokenVerifier, claimKey } from '../auth/jwks-token-verifier.mjs';
-import type { IDigestNotifier, IFoundVideo, IGoogleOAuth, IRankInput, ISearchOptions, ISubscription, ITopicTuner, ITunerInput, IVideoRanker, IVideoSearch, IYouTubeUserClient } from '../interfaces/index.mjs';
+import type { IAuth0Admin, IDigestNotifier, IFoundVideo, IGoogleOAuth, IRankInput, ISearchOptions, ISubscription, ITopicTuner, ITunerInput, IVideoRanker, IVideoSearch, IYouTubeUserClient } from '../interfaces/index.mjs';
 import type { RankerName, RankResult, TuningResult } from '../types/index.mjs';
 
 export const ISSUER: string = 'https://test-tenant.example/';
 export const AUDIENCE: string = 'https://api.youtube-digest.local';
 
 /** A real RS256 key pair and a verifier that trusts it, so auth is tested with real JWT checks. */
-export async function makeAuth(): Promise<{ verifier: JwksTokenVerifier; token: (sub?: string, opts?: { audience?: string; expiresIn?: string }) => Promise<string> }> {
+export async function makeAuth(): Promise<{ verifier: JwksTokenVerifier; token: (sub?: string, opts?: { audience?: string; expiresIn?: string; email?: string }) => Promise<string> }> {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'RS256' };
   const verifier = new JwksTokenVerifier(createLocalJWKSet({ keys: [jwk] }), ISSUER, AUDIENCE);
-  const token = async (sub: string = 'auth0|tester', opts: { audience?: string; expiresIn?: string } = {}): Promise<string> =>
-    new SignJWT({ [claimKey('email')]: 'tester@example.test' })
+  const token = async (sub: string = 'auth0|tester', opts: { audience?: string; expiresIn?: string; email?: string } = {}): Promise<string> =>
+    new SignJWT({ [claimKey('email')]: opts.email ?? 'tester@example.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
       .setIssuer(ISSUER)
       .setAudience(opts.audience ?? AUDIENCE)
@@ -80,27 +80,27 @@ export class FakeYouTubeClient implements IYouTubeUserClient {
   public playlists: { id: string; title: string; videoIds: string[] }[] = [];
   public failAddFor: Set<string> = new Set();
 
-  public async listSubscriptions(): Promise<ISubscription[]> {
+  public async listSubscriptions(_userId: string): Promise<ISubscription[]> {
     return this.subscriptions;
   }
 
-  public async listUploads(_subs: ISubscription[], since: Date): Promise<IFoundVideo[]> {
+  public async listUploads(_userId: string, _subs: ISubscription[], since: Date): Promise<IFoundVideo[]> {
     return this.uploads.filter((v) => new Date(v.publishedAt).getTime() >= since.getTime());
   }
 
-  public async unsubscribe(channelId: string): Promise<boolean> {
+  public async unsubscribe(_userId: string, channelId: string): Promise<boolean> {
     if (!this.subscriptions.some((s) => s.channelId === channelId)) return false;
     this.unsubscribed.push(channelId);
     return true;
   }
 
-  public async createPlaylist(title: string): Promise<{ playlistId: string }> {
+  public async createPlaylist(_userId: string, title: string): Promise<{ playlistId: string }> {
     const id = `PL${this.playlists.length + 1}`;
     this.playlists.push({ id, title, videoIds: [] });
     return { playlistId: id };
   }
 
-  public async addToPlaylist(playlistId: string, videoId: string): Promise<void> {
+  public async addToPlaylist(_userId: string, playlistId: string, videoId: string): Promise<void> {
     if (this.failAddFor.has(videoId)) throw new Error('quota');
     this.playlists.find((p) => p.id === playlistId)?.videoIds.push(videoId);
   }
@@ -136,6 +136,38 @@ export class FakeTuner implements ITopicTuner {
   }
 }
 
+/** Auth0 Management API stand-in: records users, tickets and blocks. `enabled = false` = no M2M client configured. */
+export class FakeAuth0Admin implements IAuth0Admin {
+
+  public enabled: boolean = true;
+  public users: Map<string, string> = new Map();
+  public blocked: Map<string, boolean> = new Map();
+  public tickets: string[] = [];
+
+  public async createPasswordUser(email: string): Promise<string> {
+    const existing = this.users.get(email);
+    if (existing) return existing;
+    const id = `auth0|created-${this.users.size + 1}`;
+    this.users.set(email, id);
+    return id;
+  }
+
+  public async passwordTicket(userId: string, resultUrl: string): Promise<string> {
+    const url = `https://auth.example/lo/reset?ticket=${encodeURIComponent(userId)}&next=${encodeURIComponent(resultUrl)}`;
+    this.tickets.push(url);
+    return url;
+  }
+
+  public async userIdsByEmail(email: string): Promise<string[]> {
+    const id = this.users.get(email);
+    return id ? [id] : [];
+  }
+
+  public async setBlocked(userId: string, blocked: boolean): Promise<void> {
+    this.blocked.set(userId, blocked);
+  }
+}
+
 /** Collects what would have been sent (email, Telegram). */
 export class RecordingNotifier implements IDigestNotifier {
 
@@ -163,17 +195,24 @@ export function foundVideo(id: string, daysOld: number, title: string = `Video $
   };
 }
 
+/** Puts videos in a user's feed, as if one of their own runs had found them (each user sees only their runs' videos). */
+export async function giveFeed(h: { container: Container }, sub: string, videoIds: string[], topicId: string | null = null): Promise<void> {
+  for (const id of videoIds) await h.container.repos.runs.attachVideo(`seed-${sub}`, sub, topicId, id, '');
+}
+
 export type TestHarness = {
   container: Container;
   app: ReturnType<typeof createApp>;
   base: string;
-  token: (sub?: string, opts?: { audience?: string; expiresIn?: string }) => Promise<string>;
+  token: (sub?: string, opts?: { audience?: string; expiresIn?: string; email?: string }) => Promise<string>;
   search: FakeSearch;
   local: FakeRanker;
   claude: FakeRanker;
   youtube: FakeYouTubeClient;
   notifier: RecordingNotifier;
   call: (method: string, path: string, body?: unknown, sub?: string) => Promise<Response>;
+  /** Like `call`, with the email claim set (the access check matches invites by email). */
+  callAs: (sub: string, email: string, method: string, path: string, body?: unknown) => Promise<Response>;
   stop: () => Promise<void>;
 };
 
@@ -200,8 +239,14 @@ export async function startHarness(overrides: ContainerOverrides = {}, envExtra:
       headers: { authorization: `Bearer ${await token(sub)}`, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
+  const callAs = async (sub: string, email: string, method: string, path: string, body?: unknown): Promise<Response> =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${await token(sub, { email })}`, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
   return {
-    container, app, base, token, search, local, claude, youtube, notifier, call,
+    container, app, base, token, search, local, claude, youtube, notifier, call, callAs,
     stop: async (): Promise<void> => {
       await app.stop(true);
       await mongo.close();
@@ -211,10 +256,10 @@ export async function startHarness(overrides: ContainerOverrides = {}, envExtra:
 }
 
 /** Polls until the run is no longer `running`. */
-export async function waitForRun(h: TestHarness, runId: string, timeoutMs: number = 10000): Promise<Record<string, unknown>> {
+export async function waitForRun(h: TestHarness, runId: string, timeoutMs: number = 10000, sub?: string): Promise<Record<string, unknown>> {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
-    const run = (await (await h.call('GET', `/v1/runs/${runId}`)).json()) as Record<string, unknown>;
+    const run = (await (await h.call('GET', `/v1/runs/${runId}`, undefined, sub)).json()) as Record<string, unknown>;
     if (run['status'] !== 'running') return run;
     await Bun.sleep(50);
   }

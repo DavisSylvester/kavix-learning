@@ -24,9 +24,9 @@ beforeAll(async () => {
     },
     { TUNE_DEBOUNCE_MS: '60000' },
   );
-  const topic = (await (await h.call('POST', '/v1/topics', { name: 'No match topic' })).json()) as { id: string };
+  const topic = (await (await h.call('POST', '/v1/topics', { name: 'No match topic' }, 'auth0|nora')).json()) as { id: string };
   topicId = topic.id;
-  await h.call('POST', `/v1/topics/${topicId}/queries`, { queryText: 'aluminum extrusion' });
+  await h.call('POST', `/v1/topics/${topicId}/queries`, { queryText: 'aluminum extrusion' }, 'auth0|nora');
   for (const v of [foundVideo('nm1', 1, 'Extrusion of pasta at home'), foundVideo('nm2', 1, 'Extrusion CNC build')]) {
     await h.container.repos.videos.upsertFound(v, 'topic');
   }

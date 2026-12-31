@@ -28,9 +28,9 @@ describe('weekly summary', () => {
   });
 
   it('summarizes a topic with reasons, the owner profile and pending changes, and sends it', async () => {
-    const topic = (await (await h.call('POST', '/v1/topics', { name: 'Weekly topic' })).json()) as { id: string };
-    await h.call('POST', `/v1/topics/${topic.id}/queries`, { queryText: 'extrusion' });
-    const queryId = ((await (await h.call('GET', `/v1/topics/${topic.id}`)).json()) as { queries: { id: string }[] }).queries[0]?.id ?? null;
+    const topic = (await (await h.call('POST', '/v1/topics', { name: 'Weekly topic' }, OWNER)).json()) as { id: string };
+    await h.call('POST', `/v1/topics/${topic.id}/queries`, { queryText: 'extrusion' }, OWNER);
+    const queryId = ((await (await h.call('GET', `/v1/topics/${topic.id}`, undefined, OWNER)).json()) as { queries: { id: string }[] }).queries[0]?.id ?? null;
     tuner.result = {
       wants: ['Router builds'],
       avoids: ['Unboxings'],
