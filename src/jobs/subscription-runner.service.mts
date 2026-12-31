@@ -3,6 +3,8 @@ import type { IFoundVideo, IRankingHints, ISubscriptionRunnerDeps, ITasteVideo }
 import { isHidden, tasteAdjustment } from '../feedback/taste.mjs';
 import { logger } from '../config/logger.mjs';
 import { saveDigestReport } from '../digest/report-writer.mjs';
+import { youtubeTokenId } from '../repository/oauth-tokens.repository.mjs';
+import { deliversExternally } from './topic-runner.service.mjs';
 
 const DAY_MS: number = 24 * 3600 * 1000;
 /** Never look further back than this, even if the last successful run was long ago. */
@@ -14,13 +16,13 @@ const LLM_WEIGHT: number = 0.6;
 
 type Scored = { video: IFoundVideo; category: string; finalScore: number; summary: string; reason: string };
 
-/** Fetches new uploads from the user's YouTube subscriptions, ranks and categorizes them, stores them and sends the digest. */
+/** Fetches new uploads from one user's YouTube subscriptions, ranks and categorizes them for that user, stores them and sends the digest. */
 export class SubscriptionRunnerService {
 
   public constructor(private readonly deps: ISubscriptionRunnerDeps) {}
 
-  public async isConnected(): Promise<boolean> {
-    return (await this.deps.tokens.get('youtube')) !== null;
+  public async isConnected(userId: string): Promise<boolean> {
+    return (await this.deps.tokens.get(youtubeTokenId(userId))) !== null;
   }
 
   /** The oldest publish date a run looks at: the last successful run (first run: 24 hours), at most 7 days back. */
@@ -31,14 +33,14 @@ export class SubscriptionRunnerService {
   }
 
   /** Starts a run and returns its id; the work continues in the background. Null when YouTube is not connected. */
-  public async start(): Promise<{ runId: string } | null> {
-    const prepared = await this.prepare();
+  public async start(userId: string): Promise<{ runId: string } | null> {
+    const prepared = await this.prepare(userId);
     if (!prepared) return null;
     const { runId, publishedAfter } = prepared;
     try {
       await this.deps.dispatcher.dispatch(
-        { type: 'subscription', runId, publishedAfter: publishedAfter.toISOString() },
-        async (): Promise<void> => this.execute(runId, publishedAfter),
+        { type: 'subscription', runId, userId, publishedAfter: publishedAfter.toISOString() },
+        async (): Promise<void> => this.execute(runId, userId, publishedAfter),
       );
     } catch (err: unknown) {
       const message: string = err instanceof Error ? err.message : String(err);
@@ -51,36 +53,41 @@ export class SubscriptionRunnerService {
   }
 
   /** Runs a run that `start()` already recorded (the worker side). */
-  public async runPrepared(runId: string, publishedAfter: Date): Promise<void> {
-    await this.execute(runId, publishedAfter);
+  public async runPrepared(runId: string, userId: string, publishedAfter: Date): Promise<void> {
+    await this.execute(runId, userId, publishedAfter);
   }
 
-  /** Runs to completion (daily job). Null when YouTube is not connected. */
-  public async runNow(): Promise<string | null> {
-    const prepared = await this.prepare();
+  /** Runs one user's subscriptions to completion (daily job). Null when they have not connected YouTube. */
+  public async runNow(userId: string): Promise<string | null> {
+    const prepared = await this.prepare(userId);
     if (!prepared) return null;
-    await this.execute(prepared.runId, prepared.publishedAfter);
+    await this.execute(prepared.runId, userId, prepared.publishedAfter);
     return prepared.runId;
   }
 
-  private async prepare(): Promise<{ runId: string; publishedAfter: Date } | null> {
-    if (!(await this.isConnected())) return null;
+  /** Users who have connected YouTube. */
+  public async connectedUsers(): Promise<string[]> {
+    return this.deps.tokens.youtubeUsers();
+  }
+
+  private async prepare(userId: string): Promise<{ runId: string; publishedAfter: Date } | null> {
+    if (!(await this.isConnected(userId))) return null;
     const runId = randomUUID();
     const now = (this.deps.now ?? ((): Date => new Date()))();
-    const publishedAfter = this.publishedAfterFor(await this.deps.runs.lastSuccessFinishedAt('subscription', null), now);
-    await this.deps.runs.start({ _id: runId, source: 'subscription', topicId: null, topicName: null, publishedAfter });
+    const publishedAfter = this.publishedAfterFor(await this.deps.runs.lastSuccessFinishedAt(userId, 'subscription', null), now);
+    await this.deps.runs.start({ _id: runId, ownerId: userId, source: 'subscription', topicId: null, topicName: null, publishedAfter });
     return { runId, publishedAfter };
   }
 
-  private async execute(runId: string, publishedAfter: Date): Promise<void> {
+  private async execute(runId: string, userId: string, publishedAfter: Date): Promise<void> {
     const { client, videos, runs, ranking, overrides, preferences } = this.deps;
     logger.info('Subscription run started', { runId, publishedAfter: publishedAfter.toISOString() });
     try {
-      const subs = await client.listSubscriptions();
-      const uploads = await client.listUploads(subs, publishedAfter);
-      const blocked = await this.deps.exclusions.current();
-      const shorts = await overrides.shorts();
-      const categoryOverrides = await overrides.categoryByVideo();
+      const subs = await client.listSubscriptions(userId);
+      const uploads = await client.listUploads(userId, subs, publishedAfter);
+      const blocked = await this.deps.exclusions.current(userId);
+      const shorts = await overrides.shorts(userId);
+      const categoryOverrides = await overrides.categoryByVideo(userId);
 
       const found: IFoundVideo[] = [];
       for (const v of uploads) {
@@ -90,15 +97,15 @@ export class SubscriptionRunnerService {
       }
       for (const v of found) {
         await videos.upsertFound(v, 'subscription');
-        await runs.attachVideo(runId, null, v.videoId, '');
+        await runs.attachVideo(runId, userId, null, v.videoId, '');
       }
 
       // Shorts are stored but not ranked or emailed.
-      const taste = await this.deps.taste.load(this.deps.ownerSub || null, null);
+      const taste = await this.deps.taste.load(userId, null);
       const candidates = found.filter((v) => !v.isShort && !isHidden(tasteVideoOf(v), taste));
-      const channelPrefs = await preferences.scoreMap('channel', null);
-      const categoryPrefs = await preferences.scoreMap('category', null);
-      const hints: IRankingHints = { knownCategories: await videos.listCategories(), channelCategoryHints: await overrides.channelCategoryHints() };
+      const channelPrefs = await preferences.scoreMap(userId, 'channel', null);
+      const categoryPrefs = await preferences.scoreMap(userId, 'category', null);
+      const hints: IRankingHints = { knownCategories: await videos.listCategories(), channelCategoryHints: await overrides.channelCategoryHints(userId) };
       const session = await ranking.startSession();
       const scored: Scored[] = [];
 
@@ -143,7 +150,8 @@ export class SubscriptionRunnerService {
           videos: top.map((s) => ({ ...s.video, summary: s.summary, reason: s.reason, category: s.category })),
         });
         htmlPath = await saveDigestReport(this.deps.reportsDir, 'subscriptions.html', digest.html);
-        for (const n of this.deps.notifiers) {
+        const notifiers = deliversExternally(this.deps.ownerSub, userId) ? this.deps.notifiers : [];
+        for (const n of notifiers) {
           try {
             await n.send('YouTube subscriptions digest', digest.html, digest.text);
           } catch (err: unknown) {

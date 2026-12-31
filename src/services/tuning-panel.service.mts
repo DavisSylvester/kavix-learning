@@ -27,7 +27,7 @@ export type TuningPanel = {
   betterPicks: BetterPick[];
   /** Today's refine budget. */
   refine: { refinesToday: number; cap: number; allowed: boolean; reason: string | null };
-  /** Pending query changes for the topic (shared by everyone; only the owner decides). */
+  /** Pending query changes for the topic (the caller owns it, so they decide). */
   suggestions: QuerySuggestion[];
   canDecide: boolean;
   /** The caller has passed on enough videos since their last review to be asked "Tune this topic?". */
@@ -51,7 +51,8 @@ export class TuningPanelService {
   ) {}
 
   public async panel(userId: string, topicId: string): Promise<TuningPanel | null> {
-    if (!(await this.topics.findById(topicId))) return null;
+    const topic = await this.topics.findOwned(topicId, userId);
+    if (!topic) return null;
     const profile = await this.profiles.get(userId, topicId);
     const quota = await this.guard.status();
     const state = await this.profiles.state(userId, topicId);
@@ -62,7 +63,7 @@ export class TuningPanelService {
       betterPicks: await this.betterPicks(userId, topicId),
       refine: { refinesToday: quota.refines, cap: quota.cap, allowed: quota.allowed, reason: quota.reason },
       suggestions: await this.suggestions.pendingForTopic(topicId),
-      canDecide: this.suggestions.canDecide(userId),
+      canDecide: this.suggestions.canDecide(userId, topic),
       tunePrompt: dislikes >= this.tunePromptAfter,
       dislikesSinceReview: dislikes,
     };
@@ -70,14 +71,14 @@ export class TuningPanelService {
 
   /** Tunes now (no debounce), for the "Tune now" button. Null when the topic doesn't exist. */
   public async tuneNow(userId: string, topicId: string): Promise<TuningPanel | null> {
-    if (!(await this.topics.findById(topicId))) return null;
+    if (!(await this.topics.findOwned(topicId, userId))) return null;
     await this.tuning.tuneNow(userId, topicId);
     return this.panel(userId, topicId);
   }
 
   /** The caller opened the panel from the prompt: start counting again. */
   public async markReviewed(userId: string, topicId: string): Promise<TuningPanel | null> {
-    if (!(await this.topics.findById(topicId))) return null;
+    if (!(await this.topics.findOwned(topicId, userId))) return null;
     await this.profiles.markReviewed(userId, topicId);
     return this.panel(userId, topicId);
   }

@@ -46,8 +46,8 @@ export class TopicRunnerService {
     if (!topic) return null;
     const runId = randomUUID();
     const now = (this.deps.now ?? (() => new Date()))();
-    const publishedAfter = this.manualPublishedAfterFor(topic, await this.deps.runs.lastSuccessFinishedAt('topic', topic.id), now);
-    await this.deps.runs.start({ _id: runId, source: 'topic', topicId: topic.id, topicName: topic.name, publishedAfter });
+    const publishedAfter = this.manualPublishedAfterFor(topic, await this.deps.runs.lastSuccessFinishedAt(topic.ownerId, 'topic', topic.id), now);
+    await this.deps.runs.start({ _id: runId, ownerId: topic.ownerId, source: 'topic', topicId: topic.id, topicName: topic.name, publishedAfter });
     try {
       await this.deps.dispatcher.dispatch(
         { type: 'topic', runId, topicId: topic.id, publishedAfter: publishedAfter.toISOString() },
@@ -80,8 +80,8 @@ export class TopicRunnerService {
   public async runNow(topic: Topic): Promise<string> {
     const runId = randomUUID();
     const now = (this.deps.now ?? (() => new Date()))();
-    const publishedAfter = this.publishedAfterFor(topic, await this.deps.runs.lastSuccessFinishedAt('topic', topic.id), now);
-    await this.deps.runs.start({ _id: runId, source: 'topic', topicId: topic.id, topicName: topic.name, publishedAfter });
+    const publishedAfter = this.publishedAfterFor(topic, await this.deps.runs.lastSuccessFinishedAt(topic.ownerId, 'topic', topic.id), now);
+    await this.deps.runs.start({ _id: runId, ownerId: topic.ownerId, source: 'topic', topicId: topic.id, topicName: topic.name, publishedAfter });
     await this.execute(runId, topic, publishedAfter);
     return runId;
   }
@@ -93,12 +93,13 @@ export class TopicRunnerService {
       const found = await this.searchAll(topic, publishedAfter);
       for (const v of found) {
         await videos.upsertFound(v, 'topic');
-        await runs.attachVideo(runId, topic.id, v.videoId, v.queryText);
+        await runs.attachVideo(runId, topic.ownerId, topic.id, v.videoId, v.queryText);
       }
 
-      const channelPrefs = await this.deps.preferences.scoreMap('channel', topic.id);
-      const keywordPrefs = await this.deps.preferences.scoreMap('keyword', topic.id);
-      const taste = await this.deps.taste.load(this.deps.ownerSub || null, topic.id);
+      // Ranking follows the taste of the user who owns the topic.
+      const channelPrefs = await this.deps.preferences.scoreMap(topic.ownerId, 'channel', topic.id);
+      const keywordPrefs = await this.deps.preferences.scoreMap(topic.ownerId, 'keyword', topic.id);
+      const taste = await this.deps.taste.load(topic.ownerId || null, topic.id);
       const shortlist = found
         .filter((v) => !isHidden(tasteVideo(v), taste))
         .map((v) => ({
@@ -116,7 +117,7 @@ export class TopicRunnerService {
         .slice(0, RULE_SHORTLIST);
 
       const session = await ranking.startSession();
-      const profile = this.deps.ownerSub ? await this.deps.profiles.get(this.deps.ownerSub, topic.id) : null;
+      const profile = topic.ownerId ? await this.deps.profiles.get(topic.ownerId, topic.id) : null;
       const hints: IRankingHints = {
         knownCategories: await videos.listCategories(),
         channelCategoryHints: {},
@@ -167,7 +168,9 @@ export class TopicRunnerService {
           videos: top.map((t) => ({ ...t.video, summary: t.summary, reason: t.reason })),
         });
         htmlPath = await saveDigestReport(this.deps.reportsDir, `${topic.slug}.html`, digest.html);
-        for (const n of this.deps.notifiers) {
+        // Email and Telegram are set up for the admin; other users read their digest in the app.
+        const notifiers = deliversExternally(this.deps.ownerSub, topic.ownerId) ? this.deps.notifiers : [];
+        for (const n of notifiers) {
           try {
             await n.send(`${topic.name} daily digest`, digest.html, digest.text);
           } catch (err: unknown) {
@@ -208,6 +211,11 @@ export class TopicRunnerService {
     }
     return [...byId.values()];
   }
+}
+
+/** The configured email and Telegram channels belong to the admin (OWNER_SUB); with no admin set (development) everyone uses them. */
+export function deliversExternally(ownerSub: string, userId: string): boolean {
+  return ownerSub === '' || userId === ownerSub;
 }
 
 function bestKeywordScore(v: IFoundVideo, prefs: Map<string, number>): number {

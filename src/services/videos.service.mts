@@ -7,6 +7,7 @@ import type { RatingsRepository } from '../repository/ratings.repository.mjs';
 import type { QueueRepository } from '../repository/queue.repository.mjs';
 import type { OverridesRepository } from '../repository/overrides.repository.mjs';
 import type { IVideoExclusions } from '../interfaces/index.mjs';
+import type { TopicsRepository } from '../repository/topics.repository.mjs';
 
 /** `rating` is the legacy 1-5 star value; `verdict` and `reasons` are the caller's thumbs feedback. */
 export type VideoWithRating = Video & { rating: number | null; verdict: Verdict | null; reasons: string[] };
@@ -34,12 +35,19 @@ export class VideosService {
     private readonly overrides: OverridesRepository,
     private readonly feedback: FeedbackRepository,
     private readonly taste: TasteRepository,
+    private readonly topics: TopicsRepository,
   ) {}
 
-  /** `userId` = the caller: their hides apply and their verdicts are attached. */
-  public async list(p: VideoListParams, userId: string | null = null): Promise<{ videos: VideoWithRating[]; total: number; page: number; pageSize: number }> {
-    const videoIds = p.topicId !== null ? await this.runs.videoIdsForTopic(p.topicId) : null;
-    const blocked = await this.exclusions.current();
+  /**
+   * The caller's feed: only videos their own runs found. Their blocks and hides apply and their
+   * verdicts are attached. Another user's topic id gives an empty page.
+   */
+  public async list(p: VideoListParams, userId: string): Promise<{ videos: VideoWithRating[]; total: number; page: number; pageSize: number }> {
+    const mine = await this.runs.videoIdsForOwner(userId);
+    const videoIds = p.topicId !== null
+      ? (await this.topics.findOwned(p.topicId, userId)) ? await this.runs.videoIdsForTopic(p.topicId) : []
+      : mine;
+    const blocked = await this.exclusions.current(userId);
     const taste = await this.taste.load(userId, p.topicId);
     const publishedAfter = p.publishedWithinDays !== null ? new Date(Date.now() - p.publishedWithinDays * 24 * 3600 * 1000) : null;
     const page = await this.videos.query({
@@ -56,8 +64,8 @@ export class VideosService {
       excludeChannelIds: [...blocked.channelIds, ...taste.blockedChannels],
     });
     const ids = page.videos.map((v) => v.videoId);
-    const ratings = await this.ratings.latestByVideo(ids);
-    const verdicts = userId ? await this.feedback.verdictsFor(userId, ids) : new Map<string, { verdict: Verdict; reasons: string[] }>();
+    const ratings = await this.ratings.latestByVideo(userId, ids);
+    const verdicts = await this.feedback.verdictsFor(userId, ids);
     return {
       videos: page.videos.map((v) => ({
         ...v,
@@ -71,16 +79,22 @@ export class VideosService {
     };
   }
 
-  public async categories(): Promise<string[]> {
-    return this.videos.listCategories();
+  /** Categories of the caller's videos. */
+  public async categories(userId: string): Promise<string[]> {
+    return this.videos.listCategories(await this.runs.videoIdsForOwner(userId));
   }
 
-  /** Recategorizes a video and remembers the correction, so later subscription runs categorize like the user. */
-  public async setCategory(videoId: string, parentCategory: string | null, subCategory: string | null): Promise<boolean> {
+  /**
+   * Recategorizes a video in the caller's feed and remembers the correction, so their later subscription runs
+   * categorize like them. The category itself is stored on the shared video.
+   */
+  public async setCategory(userId: string, videoId: string, parentCategory: string | null, subCategory: string | null): Promise<boolean> {
+    if (!(await this.runs.ownerHasVideo(userId, videoId))) return false;
     const updated = await this.videos.setCategory(videoId, parentCategory, subCategory);
     if (!updated || !parentCategory) return updated;
     const video = await this.videos.findById(videoId);
     await this.overrides.upsertCategory(
+      userId,
       { videoId, channelId: video?.channelId ?? null, channelTitle: video?.channelTitle ?? null, title: video?.title ?? null },
       parentCategory,
       subCategory,
@@ -89,26 +103,27 @@ export class VideosService {
   }
 
   /** Marks or unmarks a Short and remembers it (three Shorts from one channel make the channel's uploads Shorts). */
-  public async setShort(videoId: string, isShort: boolean): Promise<boolean> {
+  public async setShort(userId: string, videoId: string, isShort: boolean): Promise<boolean> {
+    if (!(await this.runs.ownerHasVideo(userId, videoId))) return false;
     const updated = await this.videos.setShort(videoId, isShort);
     if (!updated) return false;
     if (!isShort) {
-      await this.overrides.removeShort(videoId);
+      await this.overrides.removeShort(userId, videoId);
       return true;
     }
     const video = await this.videos.findById(videoId);
-    await this.overrides.upsertShort({ videoId, channelId: video?.channelId ?? null, channelTitle: video?.channelTitle ?? null, title: video?.title ?? null });
+    await this.overrides.upsertShort(userId, { videoId, channelId: video?.channelId ?? null, channelTitle: video?.channelTitle ?? null, title: video?.title ?? null });
     return true;
   }
 
-  public async delete(videoId: string): Promise<boolean> {
-    const deleted = await this.videos.delete(videoId);
-    if (!deleted) return false;
+  /** Takes a video out of the caller's feed with their ratings, verdicts and queue entry. Other users keep it. */
+  public async delete(userId: string, videoId: string): Promise<boolean> {
+    const removed = await this.runs.deleteVideoForOwner(userId, videoId);
+    if (removed === 0) return false;
     await Promise.all([
-      this.runs.deleteVideoEverywhere(videoId),
-      this.ratings.deleteForVideo(videoId),
-      this.feedback.deleteForVideo(videoId),
-      this.queue.removeVideoForAll(videoId),
+      this.ratings.deleteForVideo(userId, videoId),
+      this.feedback.deleteForVideo(userId, videoId),
+      this.queue.remove(userId, videoId),
     ]);
     return true;
   }

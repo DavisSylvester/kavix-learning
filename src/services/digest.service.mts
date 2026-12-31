@@ -18,20 +18,20 @@ export class DigestService {
     private readonly taste: TasteRepository,
   ) {}
 
-  /** `userId` = the caller: their hides apply and the order follows their taste. */
-  public async latest(source: VideoSource | null, userId: string | null = null): Promise<LatestDigest> {
+  /** The caller's latest digest: their own runs, their blocks and hides, ordered by their taste. */
+  public async latest(source: VideoSource | null, userId: string): Promise<LatestDigest> {
     const runs: Run[] = [];
-    if (source !== 'subscription') runs.push(...(await this.runs.latestSuccessPerTopic()));
+    if (source !== 'subscription') runs.push(...(await this.runs.latestSuccessPerTopic(userId)));
     if (source !== 'topic') {
-      const sub = await this.runs.latestOfSource('subscription', true);
+      const sub = await this.runs.latestOfSource(userId, 'subscription', true);
       if (sub) runs.push(sub);
     }
-    const blocked = await this.exclusions.current();
+    const blocked = await this.exclusions.current(userId);
     const picked: { v: RunVideoDetail; personal: number }[] = [];
     const seen = new Set<string>();
     for (const run of runs) {
       const taste = await this.taste.load(userId, run.topicId);
-      const detail = await this.runsService.videosFor(run.id);
+      const detail = await this.runsService.videosFor(userId, run.id);
       for (const v of detail?.videos ?? []) {
         if (!v.includedInEmail || blocked.videoIds.includes(v.videoId)) continue;
         if (v.channelId !== null && blocked.channelIds.includes(v.channelId)) continue;

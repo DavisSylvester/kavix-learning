@@ -77,9 +77,10 @@ export class VideosRepository {
     });
   }
 
-  public async listCategories(): Promise<string[]> {
+  /** Categories in use, across all videos or only `videoIds` (one user's feed). */
+  public async listCategories(videoIds: string[] | null = null): Promise<string[]> {
     return guard('videos.listCategories', async () => {
-      const values = await this.mongo.collections.videos.distinct('parentCategory');
+      const values = await this.mongo.collections.videos.distinct('parentCategory', videoIds === null ? {} : { _id: { $in: videoIds } });
       return values.filter((v): v is string => typeof v === 'string' && v.length > 0).sort();
     });
   }

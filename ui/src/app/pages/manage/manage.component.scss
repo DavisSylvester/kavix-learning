@@ -1,3 +1,49 @@
 :host {
   display: block;
 }
+
+.invite-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+
+  > div {
+    flex: 1 1 16rem;
+  }
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+
+  > .overflow-hidden {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+}
+
+.user-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.nav-tabs {
+  border-color: var(--color-border);
+
+  .nav-link {
+    color: var(--color-text-muted);
+
+    &:hover {
+      color: var(--color-accent-dark);
+    }
+
+    &.active {
+      color: var(--color-text);
+      font-weight: 600;
+      border-color: var(--color-border) var(--color-border) var(--color-surface);
+    }
+  }
+}

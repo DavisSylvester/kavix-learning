@@ -31,3 +31,8 @@ export type { IDigest } from './digest/i-digest';
 export type { IStats } from './common/i-stats';
 export type { IMe } from './common/i-me';
 export type { ISuccess } from './common/i-success';
+export type { IInvite, InviteMethod, InviteStatus } from './users/i-invite';
+export type { IInvitesResponse } from './users/i-invites-response';
+export type { IInviteCreated } from './users/i-invite-created';
+export type { IInviteInput } from './users/i-invite-input';
+export type { IAccessRequest } from './users/i-access-request';

@@ -3,7 +3,7 @@
  * soft taste weights, and the per-user video list. In-memory MongoDB, real JWT checks.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
-import { startHarness, foundVideo, type TestHarness } from './helpers.mjs';
+import { startHarness, foundVideo, giveFeed, type TestHarness } from './helpers.mjs';
 import { emptyTaste, isHidden, matchedPatterns, tasteAdjustment } from '../feedback/taste.mjs';
 import type { ITasteVideo } from '../interfaces/index.mjs';
 
@@ -49,6 +49,9 @@ beforeAll(async () => {
   ]) {
     await h.container.repos.videos.upsertFound({ ...v, durationSeconds: 1200 }, 'topic');
   }
+  for (const sub of ['auth0|tester', 'auth0|alice', 'auth0|bob', 'auth0|carol', 'auth0|dave', 'auth0|erin', 'auth0|frank']) {
+    await giveFeed(h, sub, ['fb1', 'fb2', 'fb3']);
+  }
 }, 120000);
 afterAll(async () => h.stop());
 
@@ -92,7 +95,8 @@ describe('feedback API', () => {
   });
 
   it('learns soft weights with the right scope', async () => {
-    const topicId = 'topic-x';
+    // A topic id only counts when the topic is the caller's own.
+    const topicId = ((await (await h.call('POST', '/v1/topics', { name: 'Erin topic' }, 'auth0|erin')).json()) as { id: string }).id;
     await h.call('POST', '/v1/feedback', { videoId: 'fb2', verdict: 'down', reasons: ['too_basic', 'too_long', 'shorts'], topicId }, 'auth0|erin');
     const inTopic = await h.container.repos.taste.load('auth0|erin', topicId);
     const elsewhere = await h.container.repos.taste.load('auth0|erin', 'other-topic');

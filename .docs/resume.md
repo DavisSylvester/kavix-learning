@@ -2,6 +2,17 @@
 
 ## Where to pick up
 
+2026-12-31 (CST): per-user feeds and Manage > Users are live in prod (PR from `feature/user-invites`, merged with
+admin). Next action is the owner's: upload AAB 1.0.2 (3) to Play, reconnect YouTube, and decide on davissjoy@gmail.com
+under Manage > Users. Files: `src/services/{access,invites}.service.mts`, `src/repository/{invites,access-requests}.repository.mts`,
+`src/auth/{auth0-management.client,access-gated-verifier}.mts`, `src/api/routes/admin.routes.mts`,
+`src/scripts/migrate-owners.mts` (`bun run migrate:owners [--apply] [--drop-legacy-token]`),
+`ui/src/app/pages/manage/*`, `infra/auth0/actions/youtube-digest-allowlist.js`. Tests: `src/__tests__/{users,migrate-owners}.test.mts`,
+`e2e/tests/manage-users.spec.ts` (the second test needs `E2E_ACCESS_CHECK_SECRET` + `E2E_API_URL`; local only).
+New secret keys in `kavix-learning-app-prod`: `AUTH0_MGMT_CLIENT_ID`, `AUTH0_MGMT_CLIENT_SECRET`, `ACCESS_CHECK_SECRET`
+(values only in Secrets Manager and the Action's secrets). Deploy: `cd infra/aws && npx cdk deploy --profile dsylvesteriii -c alarmEmail=<owner email>`.
+Vocabulary: "admin" = the first `OWNER_SUB`; "access request" = a refused Google sign-in.
+
 2026-12-30 (CST): Kavix Learning is public on Play and now in the personal account. Next action: release 1.0.2 from the
 personal account — bump `version:` in `mobile/pubspec.yaml` if needed, `cd mobile && flutter build appbundle --release
 --dart-define-from-file=env/firebase.json`, owner uploads it, declares "Device or other IDs" in Data safety, then

@@ -5,6 +5,7 @@ import type { TasteRepository } from '../repository/taste.repository.mjs';
 import { GLOBAL_SCOPE } from '../repository/taste.repository.mjs';
 import type { VideosRepository } from '../repository/videos.repository.mjs';
 import type { PreferencesRepository } from '../repository/preferences.repository.mjs';
+import type { TopicsRepository } from '../repository/topics.repository.mjs';
 import type { RunsRepository } from '../repository/runs.repository.mjs';
 import { REASONS, reasonInfo } from '../feedback/taste.mjs';
 
@@ -28,6 +29,7 @@ export class FeedbackService {
     private readonly videos: VideosRepository,
     private readonly preferences: PreferencesRepository,
     private readonly runs: RunsRepository,
+    private readonly topics: TopicsRepository,
   ) {}
 
   public reasons(): IReasonInfo[] {
@@ -43,10 +45,10 @@ export class FeedbackService {
     const video = await this.videos.findById(input.videoId);
     if (!video) return null;
     const reasons = [...new Set(input.reasons ?? [])].filter((r) => reasonInfo(r).verdict === input.verdict);
-    // A video without a topic from the client is attributed to the topic whose run found it.
-    const topicId = input.topicId !== undefined && input.topicId !== null
-      ? input.topicId
-      : video.source === 'topic' ? await this.runs.latestTopicForVideo(video.videoId) : null;
+    // A video without a topic from the client is attributed to the caller's topic whose run found it.
+    // Someone else's topic id is ignored: feedback only ever tunes the caller's own topics.
+    const given = input.topicId !== undefined && input.topicId !== null && (await this.topics.findOwned(input.topicId, user.sub)) ? input.topicId : null;
+    const topicId = given ?? (video.source === 'topic' ? await this.runs.latestTopicForVideo(user.sub, video.videoId) : null);
     const saved = await this.feedback.upsert({
       userId: user.sub,
       videoId: video.videoId,
@@ -58,10 +60,10 @@ export class FeedbackService {
       watchedSeconds: input.watchedSeconds ?? null,
     });
     const hidden = await this.learn(user.sub, video, topicId, input.verdict, reasons, input.channelScope ?? 'global');
-    // The shared channel and category preferences, as the star ratings used to nudge them.
+    // The caller's channel and category preferences, as the star ratings used to nudge them.
     const delta = input.verdict === 'up' ? 0.2 : -0.2;
-    if (video.channelId) await this.preferences.nudge('channel', topicId, video.channelId, delta);
-    if (video.parentCategory) await this.preferences.nudge('category', null, video.parentCategory, delta);
+    if (video.channelId) await this.preferences.nudge(user.sub, 'channel', topicId, video.channelId, delta);
+    if (video.parentCategory) await this.preferences.nudge(user.sub, 'category', null, video.parentCategory, delta);
 
     let extra: Record<string, unknown> = {};
     for (const f of this.followUps) extra = { ...extra, ...(await f(saved, video)) };

@@ -3,8 +3,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import type {
   BlockType,
+  IAccessRequest,
   IBlockEntry,
   IDigest,
+  IInviteCreated,
+  IInviteInput,
+  IInvitesResponse,
   IMe,
   IPlaylistResult,
   IQueueItem,
@@ -242,6 +246,34 @@ export class ApiService {
   public removeBlock(type: BlockType, id: string): Observable<ISuccess> {
     return this.http.delete<ISuccess>(
       `${this.base}/blocks/${type}/${encodeURIComponent(id)}`,
+    );
+  }
+
+  // ── Users (admin only) ─────────────────────────────────────────────────────
+  public getInvites(): Observable<IInvitesResponse> {
+    return this.http.get<IInvitesResponse>(`${this.base}/admin/invites`);
+  }
+
+  public createInvite(input: IInviteInput): Observable<IInviteCreated> {
+    return this.http.post<IInviteCreated>(`${this.base}/admin/invites`, input);
+  }
+
+  public revokeInvite(email: string): Observable<{ auth0Blocked: boolean }> {
+    return this.http.delete<{ auth0Blocked: boolean }>(`${this.base}/admin/invites/${encodeURIComponent(email)}`);
+  }
+
+  public getAccessRequests(): Observable<{ data: IAccessRequest[] }> {
+    return this.http.get<{ data: IAccessRequest[] }>(`${this.base}/admin/access-requests`);
+  }
+
+  public dismissAccessRequest(email: string): Observable<ISuccess> {
+    return this.http.delete<ISuccess>(`${this.base}/admin/access-requests/${encodeURIComponent(email)}`);
+  }
+
+  public newPasswordLink(email: string): Observable<{ setPasswordUrl: string }> {
+    return this.http.post<{ setPasswordUrl: string }>(
+      `${this.base}/admin/invites/${encodeURIComponent(email)}/password-link`,
+      {},
     );
   }
 

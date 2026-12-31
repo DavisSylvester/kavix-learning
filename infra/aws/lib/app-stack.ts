@@ -40,6 +40,9 @@ const APP_SECRET_KEYS = [
   'TELEGRAM_CHAT_ID',
   'RESEND_API_KEY',
 ] as const;
+// Do not add keys above: changing the template makes CloudFormation generate a NEW secret value, wiping every key.
+// Keys added by hand to the live secret since: OWNER_SUB, FCM_SERVICE_ACCOUNT_JSON, and for invites (Manage > Users)
+// AUTH0_MGMT_CLIENT_ID, AUTH0_MGMT_CLIENT_SECRET, ACCESS_CHECK_SECRET (see docs/user-invites.md).
 
 // Paths routed to the API Lambda instead of S3.
 const API_PATH_PATTERNS: readonly string[] = ['/v1/*', '/oauth/*', '/rate*', '/swagger*', '/health', '/ready'];

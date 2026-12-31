@@ -81,9 +81,9 @@ export class FeedbackRepository {
     });
   }
 
-  public async deleteForVideo(videoId: string): Promise<void> {
+  public async deleteForVideo(userId: string, videoId: string): Promise<void> {
     await guard('feedback.deleteForVideo', async () => {
-      await this.mongo.collections.feedback.deleteMany({ videoId });
+      await this.mongo.collections.feedback.deleteMany({ userId, videoId });
     });
   }
 

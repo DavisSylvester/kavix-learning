@@ -21,6 +21,8 @@ export type TopicQuery = Static<typeof TopicQuerySchema>;
 
 export const TopicSchema = Type.Object({
   id: Type.String(),
+  /** Auth0 subject of the user the topic belongs to. */
+  ownerId: Type.String(),
   name: Type.String(),
   slug: Type.String(),
   isActive: Type.Boolean(),

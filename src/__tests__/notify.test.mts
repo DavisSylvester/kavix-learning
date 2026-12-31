@@ -47,13 +47,20 @@ describe('OAuthStateSigner', () => {
   it('accepts its own state, rejects tampering, other secrets and expiry', () => {
     let now = 1_000_000;
     const signer = new OAuthStateSigner('secret-one', () => now);
-    const state = signer.create();
-    expect(signer.verify(state)).toBe(true);
-    expect(signer.verify(`${state}x`)).toBe(false);
-    expect(signer.verify('a.b')).toBe(false);
-    expect(new OAuthStateSigner('secret-two', () => now).verify(state)).toBe(false);
+    const state = signer.create('google-oauth2|123');
+    expect(signer.verify(state)).toBe('google-oauth2|123');
+    expect(signer.verify(`${state}x`)).toBeNull();
+    expect(signer.verify('a.b')).toBeNull();
+    expect(new OAuthStateSigner('secret-two', () => now).verify(state)).toBeNull();
     now += 11 * 60 * 1000;
-    expect(signer.verify(state)).toBe(false);
+    expect(signer.verify(state)).toBeNull();
+  });
+
+  it('refuses a state whose user was swapped (the signature covers the user)', () => {
+    const signer = new OAuthStateSigner('secret-one');
+    const [expires, nonce, , sig] = signer.create('auth0|alice').split('.');
+    const swapped = `${expires}.${nonce}.${Buffer.from('auth0|mallory').toString('base64url')}.${sig}`;
+    expect(signer.verify(swapped)).toBeNull();
   });
 });
 

@@ -16,18 +16,18 @@ export class RatingsRepository {
     });
   }
 
-  public async forVideo(videoId: string): Promise<Rating[]> {
+  public async forVideo(userId: string, videoId: string): Promise<Rating[]> {
     return guard('ratings.forVideo', async () => {
-      const docs = await this.mongo.collections.ratings.find({ videoId }).sort({ ratedAt: -1 }).toArray();
+      const docs = await this.mongo.collections.ratings.find({ userId, videoId }).sort({ ratedAt: -1 }).toArray();
       return docs.map((d) => this.toDomain(d));
     });
   }
 
-  public async latestByVideo(videoIds: string[]): Promise<Map<string, number>> {
+  public async latestByVideo(userId: string, videoIds: string[]): Promise<Map<string, number>> {
     return guard('ratings.latestByVideo', async () => {
       const rows = await this.mongo.collections.ratings
         .aggregate<{ _id: string; rating: number }>([
-          { $match: { videoId: { $in: videoIds } } },
+          { $match: { userId, videoId: { $in: videoIds } } },
           { $sort: { ratedAt: -1 } },
           { $group: { _id: '$videoId', rating: { $first: '$rating' } } },
         ])
@@ -36,10 +36,10 @@ export class RatingsRepository {
     });
   }
 
-  public async summary(): Promise<{ total: number; average: number }> {
+  public async summary(userId: string): Promise<{ total: number; average: number }> {
     return guard('ratings.summary', async () => {
       const [row] = await this.mongo.collections.ratings
-        .aggregate<{ total: number; average: number }>([{ $group: { _id: null, total: { $sum: 1 }, average: { $avg: '$rating' } } }])
+        .aggregate<{ total: number; average: number }>([{ $match: { userId } }, { $group: { _id: null, total: { $sum: 1 }, average: { $avg: '$rating' } } }])
         .toArray();
       return { total: row?.total ?? 0, average: row?.average ?? 0 };
     });
@@ -51,9 +51,9 @@ export class RatingsRepository {
     });
   }
 
-  public async deleteForVideo(videoId: string): Promise<void> {
+  public async deleteForVideo(userId: string, videoId: string): Promise<void> {
     await guard('ratings.deleteForVideo', async () => {
-      await this.mongo.collections.ratings.deleteMany({ videoId });
+      await this.mongo.collections.ratings.deleteMany({ userId, videoId });
     });
   }
 

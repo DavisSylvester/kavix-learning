@@ -9,9 +9,14 @@ Base URL (local): `http://localhost:3101`. OpenAPI UI: `/swagger`.
 - Web SPA client id `FIr3lFshX2AfM3uaNDn1uk1JRuVdSkeo` (callback/logout `http://localhost:4200`).
 - Mobile Native client id `gZ9YYmEUV7r0dIVc4NWJyFcytGky2s5O`, Android callback
   `ytdigest://auth-mgmt-it.us.auth0.com/android/ai.dsylvester.digest/callback` (scheme `ytdigest`).
-- Sign-in methods: email/password (invite-only connection `youtube-digest-users`) and Google (allowlisted emails only).
+- Sign-in methods: email/password (invite-only connection `youtube-digest-users`) and Google (the owner's emails in the
+  Action's `ALLOWED_EMAILS`, plus anyone invited from Manage > Users; see `docs/user-invites.md`).
+- **Each user has their own feed.** Topics, runs, videos (the ones the caller's runs found), the digest, blocks, stats,
+  learned preferences and the YouTube connection all belong to the signed-in user. Another user's ids read as 404 (or
+  an empty list). A revoked invite gets **401** on every route at once.
 - Namespaced claim in tokens: `https://api.youtube-digest.local/email`.
-- Public routes: `GET /health`, `GET /ready`, `GET /swagger`, `GET /rate` (signed email links), `GET /oauth/google/callback`.
+- Public routes: `GET /health`, `GET /ready`, `GET /swagger`, `GET /rate` (signed email links), `GET /oauth/google/callback`,
+  `POST /v1/access/check` (shared-secret header; for the Auth0 Action).
 
 ## Conventions
 
@@ -24,7 +29,7 @@ Base URL (local): `http://localhost:3101`. OpenAPI UI: `/swagger`.
 
 ```ts
 type TopicQuery = { id: string; queryText: string; priority: number; isActive: boolean };
-type Topic = { id: string; name: string; slug: string; isActive: boolean; maxAgeDays: number | null; queries: TopicQuery[]; createdAt: string };
+type Topic = { id: string; ownerId: string; name: string; slug: string; isActive: boolean; maxAgeDays: number | null; queries: TopicQuery[]; createdAt: string };
 type TopicWithStats = Topic & { videoCount: number; lastRun: Run | null };
 type Video = {
   videoId: string; title: string; description: string; channelId: string | null; channelTitle: string | null;
@@ -46,12 +51,37 @@ type Rating = { id: string; topicId: string | null; videoId: string; rating: num
 type QueueItem = { id: string; userId: string; videoId: string; title: string; channelTitle: string | null; thumbnailUrl: string | null; position: number; addedAt: string };
 type Stats = { totalVideos: number; totalTopics: number; totalRatings: number; runsToday: number; videosDiscoveredToday: number; avgRating: number };
 type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null; createdAt: string };
+type Invite = {
+  email: string; name: string | null; method: 'google' | 'password'; status: 'active' | 'revoked';
+  invitedAt: string; lastSeenAt: string | null; revokedAt: string | null;
+};
 ```
 
 ## Routes (all under `/v1`, all need a token)
 
 ### Me
-- `GET /me` → `{ sub: string; email: string | null }`
+- `GET /me` → `{ sub: string; email: string | null; isAdmin: boolean }` (`isAdmin` = the caller manages users;
+  the owner's other sign-ins listed in `OWNER_SUB` come back as the owner's `sub`)
+
+### Users (admin only: **403** for everyone else)
+- `GET /admin/invites` → `{ data: Invite[]; passwordInvites: boolean }` (`passwordInvites` = the Auth0 Management API
+  client is configured)
+- `POST /admin/invites` `{ email: string; name?: string | null; method: 'google' | 'password' }` → **201**
+  `{ invite: Invite; setPasswordUrl: string | null }` | 400 bad email | **409** already invited | **503** password
+  invite without the Management API client | 502 Auth0 refused. `password` creates the user in `youtube-digest-users`
+  and returns a one-time set-password link (7 days). Inviting a revoked email restores it (and unblocks it in Auth0).
+- `POST /admin/invites/:email/password-link` → `{ setPasswordUrl: string }` | 404 | 400 (Google invite) | 503 | 502
+- `DELETE /admin/invites/:email` → `{ invite: Invite; auth0Blocked: boolean }` | 404. The API refuses the user at
+  once; their Auth0 users are blocked. Their feed is kept.
+- `GET /admin/access-requests` → `{ data: { email: string; attempts: number; firstAt: string; lastAt: string }[] }`:
+  people refused at Google sign-in because they are not invited, most recent first (recorded by `/v1/access/check`)
+- `DELETE /admin/access-requests/:email` → `{ success: true }` | 404. Hides the request until that person tries
+  again. Inviting the email removes it.
+
+### Access check (public, for the Auth0 post-login Action)
+- `POST /v1/access/check` `{ email: string }` with header `x-access-check-secret: <ACCESS_CHECK_SECRET>` →
+  `{ allowed: boolean }` | 401 wrong secret | 404 when `ACCESS_CHECK_SECRET` is not set. A `false` answer is
+  recorded as a sign-in request for the admin (`GET /admin/access-requests`).
 
 ### Topics
 - `GET /topics` → `{ data: TopicWithStats[]; count: number }`
@@ -74,13 +104,14 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
   `isShort` `true|false`, `source` `topic|subscription`, `publishedWithinDays` 1-3650. Newest published first.
   Blocked videos and channels, and the caller's own hides ("Not this channel", "Already seen"), are always left out.
   Each video carries the caller's `verdict` (`up` | `down` | null) and `reasons` (chip ids).
-- `GET /videos/categories` → `string[]`
+- `GET /videos/categories` → `string[]` (categories of the caller's videos)
 - `PATCH /videos/:videoId/category` `{ parentCategory: string; subCategory?: string | null }` → `{ success: true }` | 404
 - `PATCH /videos/:videoId/short` `{ isShort: boolean }` → `{ success: true }` | 404
-- `DELETE /videos/:videoId` → `{ success: true; deletedVideoId: string }` | 404 (also removes it from queues)
+- `DELETE /videos/:videoId` → `{ success: true; deletedVideoId: string }` | 404. Takes the video out of the caller's feed with
+  their ratings, verdicts and queue entry; other users who found it keep it.
 - `POST /ratings` `{ videoId: string; rating: 1-5; topicId?: string | null; feedback?: string }` → **201** `Rating` | 404.
   **Deprecated** (older app builds): 4-5 also records a thumbs-up and 1-2 a thumbs-down.
-- `GET /videos/:videoId/ratings` → `{ ratings: Rating[]; averageRating: number; total: number }`
+- `GET /videos/:videoId/ratings` → `{ ratings: Rating[]; averageRating: number; total: number }` (the caller's own)
 
 ### Feedback (thumbs + reason chips; design in `docs/search-feedback-design.md`)
 - `GET /feedback/reasons` → `{ reasons: { id; label; verdict: 'up'|'down'; group; scope: 'topic'|'global'|'hard' }[] }`
@@ -145,7 +176,7 @@ type BlockEntry = { type: 'video' | 'channel'; id: string; title: string | null;
 - `POST /queue/playlist` `{ title?: string }` (body optional) → **201** `{ playlistId: string; url: string; added: number }` (private playlist, queue order; `added` can be lower than the queue size if YouTube rejects a video) | **400** `{ error }` if the queue is empty | 409 if YouTube
   is not connected (see Subscriptions)
 
-### Curation (blocks)
+### Curation (blocks, per user)
 - `GET /blocks` → `BlockEntry[]`
 - `POST /blocks` `{ type: 'video' | 'channel'; id: string; title?: string | null }` → **201** `{ success: true }`
 - `DELETE /blocks/:type/:id` → `{ success: true }` | 404

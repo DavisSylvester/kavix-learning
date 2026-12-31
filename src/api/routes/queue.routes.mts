@@ -21,6 +21,5 @@ export function queueRoutes(svc: QueueService, verifier: ITokenVerifier) {
       auth: true,
       detail: { summary: 'Remove one video from the queue' },
     })
-    .delete('/queue', async ({ user }) => ({ removed: await svc.clear(user.sub) }), { auth: true, detail: { summary: 'Clear the queue' } })
-    .get('/me', ({ user }) => user, { auth: true, detail: { tags: ['Auth'], summary: 'The signed-in caller (from the access token)' } });
+    .delete('/queue', async ({ user }) => ({ removed: await svc.clear(user.sub) }), { auth: true, detail: { summary: 'Clear the queue' } });
 }

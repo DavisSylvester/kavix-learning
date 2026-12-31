@@ -187,3 +187,12 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 - Owner reported the Auth0 "Authorize App" page staying open after Google sign-in. First fix (Auth0 `skip_non_verifiable_callback_uri_confirmation_prompt` on `kavix-learning-mobile`) only removed the consent page; my first check proved nothing because the owner had just pressed Accept. Owner said it still stayed open.
 - Logcat + Auth0 logs showed a second, app-initiated sign-in at 13:49:15 CST: Auth0's singleTask `AuthenticationActivity` ran in a separate task because `MainActivity` had `taskAffinity=""`. Removed it; on the phone the sign-in now runs in the app's task (MainActivity, AuthenticationActivity, Custom Tab) and only MainActivity remains after Google returns; one login in Auth0 logs.
 - Play: 1.0.1 (2) published 2026-12-28 (store page 200 on 2026-12-29); transfer to the personal account completed 2026-12-30.
+
+## 2026-12-30 evening to 2026-12-31 (CST): 1.0.2 build, per-user feeds, invites, rollout
+
+- Built AAB 1.0.2 (3) (analyze clean, 54 mobile tests, signed `CN=Davis Sylvester, O=dsylvester.ai`). Not uploaded: it is over the browser tool's 10 MB limit.
+- Owner asked for an admin invite page with one feed per user. Built owner scoping across repos, services and routes, then invites (Google, or password through an Auth0 M2M), revoke and restore, the gated verifier, and `/v1/access/check` for the Action. Every existing test that shared one feed across users was rewritten so the acting user owns the topic.
+- Rollout: the AWS session had expired, so the owner approved `aws login`. Secret merged (13 keys). `migrate:owners` dry run, then apply. The first `cdk diff` would have regenerated the app secret (from my `APP_SECRET_KEYS` edit) and dropped the alert subscription (missing `alarmEmail`). Reverted the edit, deployed with `-c alarmEmail`. Action v2 deployed with `ALLOWED_EMAILS` re-set from the logs. Legacy `youtube` token dropped after the portal showed "Connected".
+- Found in the logs: davissjoy@gmail.com was refused at sign-in. The owner asked to see refused people, so the app now records them (`access_requests`) and the Users tab lists them with Let them in / Dismiss. Deployed, and davissjoy was backfilled from the Auth0 log.
+- Still open: the AAB upload, the YouTube reconnect (`invalid_grant` predates today), the davissjoy decision.
+

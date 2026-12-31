@@ -14,11 +14,11 @@ export interface ITopicRunnerDeps {
   videos: VideosRepository;
   runs: RunsRepository;
   preferences: PreferencesRepository;
-  /** Learned per-user taste. The shared runs (and the digest email) follow the owner's taste. */
+  /** Learned per-user taste. A topic's runs follow the taste of the user who owns it. */
   taste: TasteRepository;
-  /** Taste profiles; the owner's profile for the topic goes into the ranker prompt. */
+  /** Taste profiles; the topic owner's profile goes into the ranker prompt. */
   profiles: TopicProfilesRepository;
-  /** Auth0 subject of the owner; empty = no taste applied. */
+  /** Auth0 subject of the admin: only their runs go out by email and Telegram. Empty = everyone's do (development). */
   ownerSub: string;
   search: IVideoSearch;
   ranking: RankingService;

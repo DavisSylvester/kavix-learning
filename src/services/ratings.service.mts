@@ -16,8 +16,9 @@ export class RatingsService {
     return this.ratings.add({ videoId, rating, topicId, feedback, userId });
   }
 
-  public async forVideo(videoId: string): Promise<{ ratings: Rating[]; averageRating: number; total: number }> {
-    const rows = await this.ratings.forVideo(videoId);
+  /** The caller's own ratings of a video. */
+  public async forVideo(userId: string, videoId: string): Promise<{ ratings: Rating[]; averageRating: number; total: number }> {
+    const rows = await this.ratings.forVideo(userId, videoId);
     const total = rows.length;
     const averageRating = total === 0 ? 0 : rows.reduce((s, r) => s + r.rating, 0) / total;
     return { ratings: rows, averageRating, total };

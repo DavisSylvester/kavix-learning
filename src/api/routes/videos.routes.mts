@@ -34,23 +34,23 @@ export function videosRoutes(svc: VideosService, ratings: RatingsService, feedba
       }),
       detail: { summary: 'Videos, newest first. Filters: first-seen date, language, Shorts, topic, source, category, max age. Blocked videos/channels and the caller\'s hides are left out; each video carries the caller\'s verdict.' },
     })
-    .get('/videos/categories', () => svc.categories(), { auth: true, detail: { summary: 'All categories the ranker has assigned' } })
-    .patch('/videos/:videoId/category', async ({ params, body, status }) =>
-      (await svc.setCategory(params.videoId, body.parentCategory, body.subCategory ?? null)) ? { success: true } : status(404, { error: 'Video not found' }), {
+    .get('/videos/categories', ({ user }) => svc.categories(user.sub), { auth: true, detail: { summary: "Categories of the caller's videos" } })
+    .patch('/videos/:videoId/category', async ({ params, body, user, status }) =>
+      (await svc.setCategory(user.sub, params.videoId, body.parentCategory, body.subCategory ?? null)) ? { success: true } : status(404, { error: 'Video not found' }), {
       auth: true,
       body: t.Object({ parentCategory: t.String({ minLength: 1, maxLength: 80 }), subCategory: t.Optional(t.Union([t.String({ maxLength: 80 }), t.Null()])) }),
       detail: { summary: 'Recategorize a video' },
     })
-    .patch('/videos/:videoId/short', async ({ params, body, status }) =>
-      (await svc.setShort(params.videoId, body.isShort)) ? { success: true } : status(404, { error: 'Video not found' }), {
+    .patch('/videos/:videoId/short', async ({ params, body, user, status }) =>
+      (await svc.setShort(user.sub, params.videoId, body.isShort)) ? { success: true } : status(404, { error: 'Video not found' }), {
       auth: true,
       body: t.Object({ isShort: t.Boolean() }),
       detail: { summary: 'Mark a video as a Short or not' },
     })
-    .delete('/videos/:videoId', async ({ params, status }) =>
-      (await svc.delete(params.videoId)) ? { success: true, deletedVideoId: params.videoId } : status(404, { error: 'Video not found' }), {
+    .delete('/videos/:videoId', async ({ params, user, status }) =>
+      (await svc.delete(user.sub, params.videoId)) ? { success: true, deletedVideoId: params.videoId } : status(404, { error: 'Video not found' }), {
       auth: true,
-      detail: { summary: 'Delete a video with its run entries, ratings and queue entries' },
+      detail: { summary: "Take a video out of the caller's feed, with their ratings, verdicts and queue entry" },
     })
     .post('/ratings', async ({ body, user, status }) => {
       const saved = await ratings.submit(body.videoId, body.rating, body.topicId ?? null, body.feedback ?? null, user.sub);
@@ -68,5 +68,5 @@ export function videosRoutes(svc: VideosService, ratings: RatingsService, feedba
       }),
       detail: { summary: 'Legacy 1-5 star rating (older app builds). 4-5 also records a thumbs-up and 1-2 a thumbs-down.', deprecated: true },
     })
-    .get('/videos/:videoId/ratings', ({ params }) => ratings.forVideo(params.videoId), { auth: true, detail: { summary: 'All ratings for a video' } });
+    .get('/videos/:videoId/ratings', ({ params, user }) => ratings.forVideo(user.sub, params.videoId), { auth: true, detail: { summary: "The caller's ratings for a video" } });
 }

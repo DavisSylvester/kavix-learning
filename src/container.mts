@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { LambdaClient } from '@aws-sdk/client-lambda';
 import { Resend } from 'resend';
 import type { AppEnv } from './config/env.mjs';
-import type { IDigestNotifier, IGoogleOAuth, IJobDispatcher, IPushSender, ITokenVerifier, ITopicTuner, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
+import type { IAuth0Admin, IDigestNotifier, IGoogleOAuth, IJobDispatcher, IPushSender, ITokenVerifier, ITopicTuner, IVideoRanker, IVideoSearch, IYouTubeUserClient } from './interfaces/index.mjs';
 import { MongoDatabase } from './repository/mongo.mjs';
 import { TopicsRepository } from './repository/topics.repository.mjs';
 import { VideosRepository } from './repository/videos.repository.mjs';
@@ -60,6 +60,12 @@ import { RatingsService } from './services/ratings.service.mjs';
 import { StatsService } from './services/stats.service.mjs';
 import { QueueService } from './services/queue.service.mjs';
 import { JwksTokenVerifier } from './auth/jwks-token-verifier.mjs';
+import { AccessGatedVerifier } from './auth/access-gated-verifier.mjs';
+import { Auth0ManagementClient } from './auth/auth0-management.client.mjs';
+import { InvitesRepository } from './repository/invites.repository.mjs';
+import { AccessRequestsRepository } from './repository/access-requests.repository.mjs';
+import { AccessService } from './services/access.service.mjs';
+import { InvitesService } from './services/invites.service.mjs';
 
 export type Repositories = {
   topics: TopicsRepository;
@@ -78,6 +84,8 @@ export type Repositories = {
   betterPicks: BetterPicksRepository;
   querySuggestions: QuerySuggestionsRepository;
   devices: DevicesRepository;
+  invites: InvitesRepository;
+  accessRequests: AccessRequestsRepository;
 };
 
 export type Container = {
@@ -108,6 +116,9 @@ export type Container = {
   blocks: BlocksService;
   digest: DigestService;
   account: YouTubeAccountService;
+  access: AccessService;
+  invites: InvitesService;
+  auth0Admin: IAuth0Admin;
 };
 
 /** Optional replacements, used by tests (no network, no real Auth0/YouTube/AI). */
@@ -126,6 +137,7 @@ export type ContainerOverrides = {
   tuner?: ITopicTuner | null;
   sleep?: (ms: number) => Promise<void>;
   pushSender?: IPushSender;
+  auth0Admin?: IAuth0Admin;
 };
 
 /** Composition root: the one place that constructs things. Everything else receives its dependencies. */
@@ -148,9 +160,16 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     betterPicks: new BetterPicksRepository(mongo),
     querySuggestions: new QuerySuggestionsRepository(mongo),
     devices: new DevicesRepository(mongo),
+    invites: new InvitesRepository(mongo),
+    accessRequests: new AccessRequestsRepository(mongo),
   };
 
-  const verifier = overrides.verifier ?? JwksTokenVerifier.forAuth0(env.AUTH0_DOMAIN, env.AUTH0_AUDIENCE);
+  const ownerSubs: string[] = env.OWNER_SUB.split(',').map((s) => s.trim()).filter((s) => s.length > 0);
+  const access = new AccessService(repos.invites, ownerSubs, repos.accessRequests);
+  const ownerSub: string = access.ownerSub;
+  // Every route sees the user through the access check: revoked invites are refused, owner aliases become the owner.
+  const verifier = new AccessGatedVerifier(overrides.verifier ?? JwksTokenVerifier.forAuth0(env.AUTH0_DOMAIN, env.AUTH0_AUDIENCE), access);
+  const auth0Admin: IAuth0Admin = overrides.auth0Admin ?? new Auth0ManagementClient(env.AUTH0_DOMAIN, env.AUTH0_MGMT_CLIENT_ID, env.AUTH0_MGMT_CLIENT_SECRET, env.AUTH0_DB_CONNECTION);
   const localRanker = overrides.localRanker ?? new LocalAiRanker({ baseUrl: env.LOCAL_AI_BASE_URL, model: env.LOCAL_AI_MODEL, timeoutMs: env.LOCAL_AI_TIMEOUT_MS });
   const fallbackRanker = overrides.fallbackRanker !== undefined
     ? overrides.fallbackRanker
@@ -184,7 +203,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     preferences: repos.preferences,
     taste: repos.taste,
     profiles: repos.topicProfiles,
-    ownerSub: env.OWNER_SUB,
+    ownerSub,
     search,
     ranking,
     renderer,
@@ -199,7 +218,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     runs: repos.runs,
     preferences: repos.preferences,
     taste: repos.taste,
-    ownerSub: env.OWNER_SUB,
+    ownerSub,
     overrides: repos.overrides,
     exclusions: repos.blocks,
     ranking,
@@ -235,16 +254,16 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     picksPerRefine: env.BETTER_PICKS_PER_REFINE,
   });
   const topicsService = new TopicsService(repos.topics, repos.runs, repos.ratings, repos.preferences, runner, repos.topicProfiles, repos.betterPicks, repos.querySuggestions);
-  const suggestions = new SuggestionsService(repos.querySuggestions, repos.topics, topicsService, env.OWNER_SUB);
-  const push = new PushService(overrides.pushSender ?? new FcmPushSender(env.FCM_SERVICE_ACCOUNT_JSON), repos.devices, env.OWNER_SUB);
+  const suggestions = new SuggestionsService(repos.querySuggestions, repos.topics, topicsService);
+  const push = new PushService(overrides.pushSender ?? new FcmPushSender(env.FCM_SERVICE_ACCOUNT_JSON), repos.devices);
   tuning.onTuned(async (userId, topic, result, recent): Promise<void> => {
     const added = await suggestions.record(userId, topic, result, recent);
-    if (added > 0) await push.newSuggestions(topic.id, topic.name, added);
+    if (added > 0) await push.newSuggestions(topic.ownerId, topic.id, topic.name, added);
   });
   tuning.onTuned(async (userId, topic, result, recent): Promise<void> => {
     await refine.refine(userId, topic, result, recent);
   });
-  const feedback = new FeedbackService(repos.feedback, repos.taste, repos.videos, repos.preferences, repos.runs);
+  const feedback = new FeedbackService(repos.feedback, repos.taste, repos.videos, repos.preferences, repos.runs, repos.topics);
   feedback.onFeedback(async (f): Promise<Record<string, unknown>> => {
     if (!f.topicId) return {};
     const bumped = await tuning.schedule(f.userId, f.topicId, f.verdict === 'down', f.reasons.includes('no_match'));
@@ -257,7 +276,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     suggestions: repos.querySuggestions,
     picks: repos.betterPicks,
     notifiers,
-    ownerSub: env.OWNER_SUB,
+    ownerSub,
     webBaseUrl: env.WEB_BASE_URL,
   });
   const worker = new JobWorker(runner, subscriptionRunner, async (): Promise<void> => runDailyDigest({ repos, runner, subscriptionRunner }), tuning, weekly);
@@ -276,7 +295,7 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     dispatcher,
     worker,
     topics: topicsService,
-    videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides, repos.feedback, repos.taste),
+    videos: new VideosService(repos.videos, repos.runs, repos.ratings, repos.queue, repos.blocks, repos.overrides, repos.feedback, repos.taste, repos.topics),
     runs: runsService,
     ratings: new RatingsService(repos.ratings, repos.videos),
     feedback,
@@ -285,10 +304,13 @@ export function buildContainer(env: AppEnv, overrides: ContainerOverrides = {}):
     suggestions,
     weekly,
     push,
-    stats: new StatsService(repos.videos, repos.topics, repos.ratings, repos.runs),
+    stats: new StatsService(repos.topics, repos.ratings, repos.runs),
     queue: new QueueService(repos.queue, repos.videos),
     blocks: new BlocksService(repos.blocks),
     digest: new DigestService(repos.runs, runsService, repos.blocks, repos.taste),
     account: new YouTubeAccountService(repos.oauthTokens, googleOAuth, youtubeClient, signer, repos.runs, repos.queue),
+    access,
+    invites: new InvitesService(repos.invites, auth0Admin, access, repos.accessRequests, `${env.WEB_BASE_URL.replace(/\/$/, '')}/login`),
+    auth0Admin,
   };
 }
