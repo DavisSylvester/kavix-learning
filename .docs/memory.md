@@ -36,6 +36,8 @@ Durable facts and decisions. Dates are absolute; times are US Central.
 
 ## Constraints and traps
 
+- **Auth0 login window left open on Android (fixed 2026-12-29):** `MainActivity` must not have `android:taskAffinity=""` (Flutter template default). Auth0's `AuthenticationActivity` is `singleTask` with the package affinity, so the empty affinity put the sign-in Custom Tab in a second recents task; a leftover "Authorize App" tab stayed, and reopening that card started a second sign-in. Also set on Auth0 app `kavix-learning-mobile`: `skip_non_verifiable_callback_uri_confirmation_prompt: true` (custom-scheme callbacks otherwise show the "Authorize App" consent page). Recorded in the Auth0 vault `tenant-auth-mgmt-it.md`.
+- **Play (2026-12-30):** Kavix Learning 1.0.1 (2) went public 2026-12-28 (store page 200); the transfer to the personal account "Davis Sylvester III" (5565538288124404703) completed 2026-12-30, with YouTube Daily Digest (`ai.dsylvester.digest`, internal testing). Future releases ship from the personal account.
 - **Android e2e traps (2026-12-26):** after a restart the rated card can sit at the bottom with its feedback capsule under the tab bar, so judge the rating only once the capsule is on screen; the notification-permission prompt can open *after* the video list appears, so sign-in waits ~6 s for it. Both handled in `e2e/android/flows.mts`.
 - **AWS cannot reach the local AI server.** In the cloud every run falls back to Claude after a 3 s availability check,
   so `ANTHROPIC_API_KEY` must be set in the secret or ranking fails.

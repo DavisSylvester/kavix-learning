@@ -181,3 +181,9 @@ search for "Aluminum extrusions projects" limited to the last year; then deploy 
 - Verified: analyze clean, 54 tests, debug APK built and installed on the phone, process alive with no fatal logcat entries. Not verified: a visual tap-through.
 
 - Later (2026-12-26): merged PR #37 with admin (CI 6/6), deleted its branch. Android e2e on emulator-5570 against the cloud: run 1 failed "thumbs-up is not set" although the rating was saved (card's capsule hidden under the tab bar after restart); run 2 failed waiting for the Videos tab (notification prompt opened after the list showed). Fixed both in `e2e/android/flows.mts`; run 3 passed. Emulator shut down afterwards.
+
+## 2026-12-27 to 2026-12-30 (CST): Auth0 window fix, Play status
+
+- Owner reported the Auth0 "Authorize App" page staying open after Google sign-in. First fix (Auth0 `skip_non_verifiable_callback_uri_confirmation_prompt` on `kavix-learning-mobile`) only removed the consent page; my first check proved nothing because the owner had just pressed Accept. Owner said it still stayed open.
+- Logcat + Auth0 logs showed a second, app-initiated sign-in at 13:49:15 CST: Auth0's singleTask `AuthenticationActivity` ran in a separate task because `MainActivity` had `taskAffinity=""`. Removed it; on the phone the sign-in now runs in the app's task (MainActivity, AuthenticationActivity, Custom Tab) and only MainActivity remains after Google returns; one login in Auth0 logs.
+- Play: 1.0.1 (2) published 2026-12-28 (store page 200 on 2026-12-29); transfer to the personal account completed 2026-12-30.

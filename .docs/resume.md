@@ -2,6 +2,11 @@
 
 ## Where to pick up
 
+2026-12-30 (CST): Kavix Learning is public on Play and now in the personal account. Next action: release 1.0.2 from the
+personal account — bump `version:` in `mobile/pubspec.yaml` if needed, `cd mobile && flutter build appbundle --release
+--dart-define-from-file=env/firebase.json`, owner uploads it, declares "Device or other IDs" in Data safety, then
+confirm before sending for review. Auth0 window fix merged (see memory.md).
+
 2026-12-26 (CST): mobile toolchain upgrade on `feature/mobile-toolchain-upgrade` (PR to `main`). Next action: tap through
 the app on the phone (`cd mobile && flutter run -d RZCY32CGY0E --dart-define-from-file=env/firebase.json`), then merge.
 Rebuild the release AAB with the new toolchain before any Play upload. Changed: `mobile/android/{settings.gradle.kts,
